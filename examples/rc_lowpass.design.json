@@ -1,0 +1,244 @@
+{
+  "schema_version": "1.0.0",
+  "coordinate_frame": "schematic-grid",
+  "name": "RC low-pass filter",
+  "workflow": "circuit",
+  "components": [
+    {
+      "id": "cmp_v1",
+      "kind": "V",
+      "ref": "V1",
+      "x": 0,
+      "y": 0,
+      "rotation": 0,
+      "params": {
+        "dc": "0",
+        "ac_mag": "1",
+        "waveform": "pulse",
+        "v1": "0",
+        "v2": "1",
+        "delay": "0",
+        "rise": "1n",
+        "fall": "1n",
+        "width": "1",
+        "period": "2"
+      },
+      "ratings": {},
+      "model": null
+    },
+    {
+      "id": "cmp_r1",
+      "kind": "R",
+      "ref": "R1",
+      "x": 4,
+      "y": -6,
+      "rotation": 0,
+      "params": {
+        "resistance": "1k"
+      },
+      "ratings": {},
+      "model": null
+    },
+    {
+      "id": "cmp_c1",
+      "kind": "C",
+      "ref": "C1",
+      "x": 10,
+      "y": 0,
+      "rotation": 90,
+      "params": {
+        "capacitance": "100n"
+      },
+      "ratings": {},
+      "model": null
+    },
+    {
+      "id": "cmp_g1",
+      "kind": "GND",
+      "ref": "",
+      "x": 0,
+      "y": 6,
+      "rotation": 0,
+      "params": {},
+      "ratings": {},
+      "model": null
+    },
+    {
+      "id": "cmp_g2",
+      "kind": "GND",
+      "ref": "",
+      "x": 10,
+      "y": 6,
+      "rotation": 0,
+      "params": {},
+      "ratings": {},
+      "model": null
+    },
+    {
+      "id": "cmp_lin",
+      "kind": "NET",
+      "ref": "",
+      "x": 1,
+      "y": -6,
+      "rotation": 0,
+      "params": {
+        "name": "in"
+      },
+      "ratings": {},
+      "model": null
+    },
+    {
+      "id": "cmp_lout",
+      "kind": "NET",
+      "ref": "",
+      "x": 7,
+      "y": -6,
+      "rotation": 0,
+      "params": {
+        "name": "out"
+      },
+      "ratings": {},
+      "model": null
+    }
+  ],
+  "wires": [
+    {
+      "id": "wir_1",
+      "a": {
+        "component": "cmp_v1",
+        "port": "p"
+      },
+      "b": {
+        "component": "cmp_r1",
+        "port": "p"
+      }
+    },
+    {
+      "id": "wir_2",
+      "a": {
+        "component": "cmp_r1",
+        "port": "n"
+      },
+      "b": {
+        "component": "cmp_c1",
+        "port": "p"
+      }
+    },
+    {
+      "id": "wir_3",
+      "a": {
+        "component": "cmp_v1",
+        "port": "n"
+      },
+      "b": {
+        "component": "cmp_g1",
+        "port": "g"
+      }
+    },
+    {
+      "id": "wir_4",
+      "a": {
+        "component": "cmp_c1",
+        "port": "n"
+      },
+      "b": {
+        "component": "cmp_g2",
+        "port": "g"
+      }
+    }
+  ],
+  "models": [],
+  "analyses": [
+    {
+      "id": "ana_ac",
+      "name": "AC sweep",
+      "kind": "ac",
+      "source": null,
+      "start": null,
+      "stop": null,
+      "step": null,
+      "sweep": "dec",
+      "points": 200,
+      "fstart": "10",
+      "fstop": "1meg",
+      "tstep": null,
+      "tstop": null,
+      "tmax": null,
+      "temperature": "27",
+      "reltol": null,
+      "timeout_s": 60.0,
+      "measurements": [
+        {
+          "id": "mea_fc",
+          "kind": "f_3db",
+          "signal": "v(out)",
+          "fraction": null,
+          "t0": null,
+          "at": null,
+          "label": "Cutoff frequency (−3 dB)",
+          "expected": {
+            "value": 1591.5494309189537,
+            "tolerance_pct": 2.0,
+            "source": "Hand estimate f_c = 1/(2πRC)"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ana_tran",
+      "name": "Step response",
+      "kind": "tran",
+      "source": null,
+      "start": null,
+      "stop": null,
+      "step": null,
+      "sweep": "dec",
+      "points": null,
+      "fstart": null,
+      "fstop": null,
+      "tstep": "100n",
+      "tstop": "1m",
+      "tmax": "100n",
+      "temperature": "27",
+      "reltol": null,
+      "timeout_s": 60.0,
+      "measurements": [
+        {
+          "id": "mea_tau",
+          "kind": "t_fraction",
+          "signal": "v(out)",
+          "fraction": 0.6321205588285577,
+          "t0": 0.0,
+          "at": null,
+          "label": "Time constant (63.2 % of step)",
+          "expected": {
+            "value": 9.999999999999999e-05,
+            "tolerance_pct": 2.0,
+            "source": "Hand estimate τ = RC"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ana_op",
+      "name": "Operating point",
+      "kind": "op",
+      "source": null,
+      "start": null,
+      "stop": null,
+      "step": null,
+      "sweep": "dec",
+      "points": null,
+      "fstart": null,
+      "fstop": null,
+      "tstep": null,
+      "tstop": null,
+      "tmax": null,
+      "temperature": "27",
+      "reltol": null,
+      "timeout_s": 60.0,
+      "measurements": []
+    }
+  ],
+  "notes": "1 kΩ / 100 nF single-pole RC. Hand estimates: f_c = 1/(2πRC) = 1591.55 Hz, τ = RC = 100 µs. Acceptance: solver results within 2 %."
+}
