@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "e2e": "node e2e/rc-ui.mjs"
+    "e2e": "node e2e/rc-ui.mjs && node e2e/library-ui.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

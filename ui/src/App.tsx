@@ -4,6 +4,7 @@ import { Inspector, DiagnosticsPanel } from "./components/Inspector";
 import { SchematicEditor, type Selection } from "./components/SchematicEditor";
 import { Calculators } from "./screens/Calculators";
 import { Guide } from "./screens/Guide";
+import { Library as HwLibrary } from "./hw/Library";
 import { Models } from "./screens/Models";
 import { Projects } from "./screens/Projects";
 import { Reports } from "./screens/Reports";
@@ -12,11 +13,11 @@ import { Simulate } from "./screens/Simulate";
 import { useProjectDesign } from "./state";
 import type { Capabilities, Diagnostic, Library, Manifest } from "./types";
 
-const SCREENS = ["projects", "design", "models", "simulate", "results", "reports", "calculators", "guide"] as const;
+const SCREENS = ["projects", "design", "models", "simulate", "results", "reports", "calculators", "library", "guide"] as const;
 type Screen = (typeof SCREENS)[number];
 const LABELS: Record<Screen, string> = {
   projects: "Projects", design: "Design", models: "Models and Libraries", simulate: "Simulate",
-  results: "Results", reports: "Reports", calculators: "Calculators", guide: "Quick start",
+  results: "Results", reports: "Reports", calculators: "Calculators", library: "Library", guide: "Quick start",
 };
 
 function readHash(): { pid: string | null; screen: Screen } {
@@ -46,7 +47,11 @@ export default function App() {
       .catch((e) => setFatal(`Cannot reach the solver service: ${e.message}. Start it with "python -m workbench serve".`));
   }, []);
 
-  useEffect(() => { location.hash = pid ? `#/p/${pid}/${screen}` : `#/${screen}`; }, [pid, screen]);
+  useEffect(() => {
+    // The Library manages its own sub-paths (#/library/...), so leave them alone.
+    if (screen === "library") { if (!location.hash.startsWith("#/library")) location.hash = "#/library"; return; }
+    location.hash = pid ? `#/p/${pid}/${screen}` : `#/${screen}`;
+  }, [pid, screen]);
 
   const refreshRuns = useCallback(() => { if (pid) api.runs(pid).then(setRuns).catch(() => setRuns([])); }, [pid]);
   useEffect(() => { setRuns([]); setSelRun(null); setSelection(null); refreshRuns(); }, [pid, refreshRuns]);
@@ -62,7 +67,7 @@ export default function App() {
   }, [d.design]);
 
   const open = (id: string) => { setPid(id); setScreen("design"); };
-  const needsProject = screen !== "projects" && screen !== "calculators" && screen !== "guide";
+  const needsProject = screen !== "projects" && screen !== "calculators" && screen !== "guide" && screen !== "library";
 
   if (fatal) return <div className="fatal"><h1>Microelectronics Workbench</h1><p className="error">{fatal}</p></div>;
   if (!library) return <div className="fatal">Loading…</div>;
@@ -86,7 +91,7 @@ export default function App() {
           <button onClick={d.acceptRecovery}>Recover them</button><button onClick={d.discardRecovery}>Discard</button></div>
       )}
       <div className="body">
-        {pid && d.design && (
+        {pid && d.design && screen !== "library" && (
           <aside className="tree" aria-label="Project tree">
             <h4>{d.design.name}</h4>
             <div className="muted small">Revision {d.revision}</div>
@@ -131,6 +136,8 @@ export default function App() {
             <Results pid={pid} runs={runs} selected={selRun} setSelected={setSelRun} />
           ) : screen === "reports" && pid ? (
             <Reports pid={pid} runs={runs} />
+          ) : screen === "library" ? (
+            <HwLibrary />
           ) : screen === "calculators" ? (
             <Calculators runs={runs} />
           ) : (

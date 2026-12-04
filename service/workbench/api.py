@@ -14,6 +14,7 @@ from . import __version__
 from .adapters.registry import capabilities
 from .calculators import compute, list_calculators
 from .examples import EXAMPLES
+from .hw.routes import register as register_hw
 from .library import library_payload
 from .measure import decimate_minmax
 from .netlist import assign_refs
@@ -249,6 +250,9 @@ def create_app(data_dir: Optional[str] = None, static_dir: Optional[str] = None)
             return compute(cid, values)
         except KeyError:
             raise HTTPException(404, f"Unknown calculator {cid!r}")
+
+    # ---------- engineering Library (flagships and SKUs) and hardware projects
+    register_hw(app, store.root)
 
     # ---------- static UI
     sd = Path(static_dir) if static_dir else Path(__file__).resolve().parents[2] / "ui" / "dist"
