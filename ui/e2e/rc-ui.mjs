@@ -30,20 +30,27 @@ try {
 
   // grid unit -> screen point (initial view: translate 200,200 scale 1.4, 10 px per unit)
   // Re-measure the canvas before every click: panels around it can change size as the design changes.
-  const place = async (kind, gx, gy) => {
+  const place = async (kind, gx, gy, expectTag) => {
     await tid(`place-${kind}`).click();
+    await page.locator(".canvas-hint", { hasText: "Click to place" }).waitFor({ timeout: 5000 });
     const box = await tid("schematic").boundingBox();
     await page.mouse.click(box.x + 200 + gx * 14, box.y + 200 + gy * 14);
-    await page.waitForTimeout(50);
+    try {
+      await tid(`comp-${expectTag}`).waitFor({ timeout: 5000 });
+    } catch {
+      const tags = await page.locator('[data-testid^="comp-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
+      const hint = await page.locator(".canvas-hint").innerText();
+      throw new Error(`Placing ${kind} at (${gx},${gy}) did not create ${expectTag}. Canvas box ${JSON.stringify(box)}; parts ${tags.join(", ")}; hint "${hint}"`);
+    }
   };
 
-  await place("V", 0, 0);
-  await place("R", 6, -6);
-  await place("C", 12, 0);
-  await page.keyboard.press("r"); // rotate C1 vertical (it is selected after placement)
-  await place("GND", 0, 8);
-  await place("GND", 12, 8);
-  await place("NET", 12, -8);
+  await place("V", 0, 0, "V1");
+  await place("R", 6, -6, "R1");
+  await place("C", 12, 0, "C1");
+  await page.getByRole("button", { name: "Rotate" }).click(); // rotate C1 vertical (selected after placement)
+  await place("GND", 0, 8, "GND1");
+  await place("GND", 12, 8, "GND2");
+  await place("NET", 12, -8, "net1");
 
   const wire = async (a, b) => { await tid(`port-${a}`).click(); await tid(`port-${b}`).click(); };
   await wire("V1-p", "R1-p");

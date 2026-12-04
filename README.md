@@ -9,6 +9,17 @@ as visibly unavailable, with the missing dependency explained.
 
 ![Schematic editor](docs/screenshots/01-design.png)
 
+## Run it in your web browser
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Macie-miracle/Chip-Design?quickstart=1)
+
+Click the button and sign in to GitHub. A cloud machine is created with ngspice installed, the UI is built,
+and the workbench opens in a new browser tab on port 8765 (first start takes about 3–5 minutes; later starts
+under a minute). Simulations are real ngspice runs on that machine. If the tab does not open by itself, open
+the **Ports** panel and click the globe icon next to port 8765. Codespaces usage counts against your GitHub
+account's free monthly allowance; stop the codespace when you are done.
+
+
 ## Acceptance evidence (RC, 1 kΩ / 100 nF, real ngspice-42)
 
 | Quantity | Hand estimate | Solver | Error | Gate |

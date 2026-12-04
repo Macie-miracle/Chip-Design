@@ -22,7 +22,7 @@ jobs:
       - name: Install UI
         run: cd ui && npm ci
       - name: Install Playwright Chromium
-        run: cd ui && npx --yes playwright@1 install --with-deps chromium && npm install --no-save playwright@1
+        run: cd ui && npx playwright install --with-deps chromium
       - name: Service tests, UI build, browser e2e
         run: SCREENSHOTS=$PWD/e2e-screenshots scripts/test.sh
       - name: Upload e2e screenshots
