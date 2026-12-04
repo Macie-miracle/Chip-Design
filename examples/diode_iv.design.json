@@ -1,0 +1,143 @@
+{
+  "schema_version": "1.0.0",
+  "coordinate_frame": "schematic-grid",
+  "name": "Diode I–V (ideal exponential)",
+  "workflow": "circuit",
+  "components": [
+    {
+      "id": "cmp_v1",
+      "kind": "V",
+      "ref": "V1",
+      "x": 0,
+      "y": 0,
+      "rotation": 0,
+      "params": {
+        "dc": "0",
+        "ac_mag": "",
+        "waveform": "none"
+      },
+      "ratings": {},
+      "model": null
+    },
+    {
+      "id": "cmp_d1",
+      "kind": "D",
+      "ref": "D1",
+      "x": 4,
+      "y": -6,
+      "rotation": 0,
+      "params": {},
+      "ratings": {},
+      "model": "D_GENERIC"
+    },
+    {
+      "id": "cmp_g1",
+      "kind": "GND",
+      "ref": "",
+      "x": 0,
+      "y": 6,
+      "rotation": 0,
+      "params": {},
+      "ratings": {},
+      "model": null
+    },
+    {
+      "id": "cmp_g2",
+      "kind": "GND",
+      "ref": "",
+      "x": 10,
+      "y": 6,
+      "rotation": 0,
+      "params": {},
+      "ratings": {},
+      "model": null
+    },
+    {
+      "id": "cmp_la",
+      "kind": "NET",
+      "ref": "",
+      "x": 1,
+      "y": -6,
+      "rotation": 0,
+      "params": {
+        "name": "anode"
+      },
+      "ratings": {},
+      "model": null
+    }
+  ],
+  "wires": [
+    {
+      "id": "wir_1",
+      "a": {
+        "component": "cmp_v1",
+        "port": "p"
+      },
+      "b": {
+        "component": "cmp_d1",
+        "port": "a"
+      }
+    },
+    {
+      "id": "wir_2",
+      "a": {
+        "component": "cmp_d1",
+        "port": "k"
+      },
+      "b": {
+        "component": "cmp_g2",
+        "port": "g"
+      }
+    },
+    {
+      "id": "wir_3",
+      "a": {
+        "component": "cmp_v1",
+        "port": "n"
+      },
+      "b": {
+        "component": "cmp_g1",
+        "port": "g"
+      }
+    }
+  ],
+  "models": [],
+  "analyses": [
+    {
+      "id": "ana_dc",
+      "name": "Forward I–V",
+      "kind": "dc",
+      "source": "V1",
+      "start": "0",
+      "stop": "0.8",
+      "step": "1m",
+      "sweep": "dec",
+      "points": null,
+      "fstart": null,
+      "fstop": null,
+      "tstep": null,
+      "tstop": null,
+      "tmax": null,
+      "temperature": "27",
+      "reltol": null,
+      "timeout_s": 60.0,
+      "measurements": [
+        {
+          "id": "mea_i06",
+          "kind": "value_at",
+          "signal": "i(v1)",
+          "fraction": null,
+          "t0": null,
+          "at": 0.6,
+          "label": "Source current at 0.6 V",
+          "expected": {
+            "value": -0.00011871869419193088,
+            "tolerance_pct": 1.0,
+            "source": "Analytic −IS·(exp(V/V_T)−1)"
+          }
+        }
+      ]
+    }
+  ],
+  "notes": "D_GENERIC: IS = 10 fA, N = 1, RS = 0, no breakdown, 27 °C. Analytic fixture I = IS·(exp(V/(N·V_T)) − 1), V_T = k·300.15 K/q. Source current i(v1) = −I_D. ngspice adds GMIN = 1e-12 S across the junction; its effect is below 1e-12 A."
+}

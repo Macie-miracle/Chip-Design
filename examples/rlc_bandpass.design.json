@@ -1,0 +1,193 @@
+{
+  "schema_version": "1.0.0",
+  "coordinate_frame": "schematic-grid",
+  "name": "Series RLC band-pass",
+  "workflow": "circuit",
+  "components": [
+    {
+      "id": "cmp_v1",
+      "kind": "V",
+      "ref": "V1",
+      "x": 0,
+      "y": 0,
+      "rotation": 0,
+      "params": {
+        "dc": "0",
+        "ac_mag": "1",
+        "waveform": "none"
+      },
+      "ratings": {},
+      "model": null
+    },
+    {
+      "id": "cmp_l1",
+      "kind": "L",
+      "ref": "L1",
+      "x": 4,
+      "y": -6,
+      "rotation": 0,
+      "params": {
+        "inductance": "1m"
+      },
+      "ratings": {},
+      "model": null
+    },
+    {
+      "id": "cmp_c1",
+      "kind": "C",
+      "ref": "C1",
+      "x": 12,
+      "y": -6,
+      "rotation": 0,
+      "params": {
+        "capacitance": "1u"
+      },
+      "ratings": {},
+      "model": null
+    },
+    {
+      "id": "cmp_r1",
+      "kind": "R",
+      "ref": "R1",
+      "x": 18,
+      "y": 0,
+      "rotation": 90,
+      "params": {
+        "resistance": "10"
+      },
+      "ratings": {},
+      "model": null
+    },
+    {
+      "id": "cmp_g1",
+      "kind": "GND",
+      "ref": "",
+      "x": 0,
+      "y": 6,
+      "rotation": 0,
+      "params": {},
+      "ratings": {},
+      "model": null
+    },
+    {
+      "id": "cmp_g2",
+      "kind": "GND",
+      "ref": "",
+      "x": 18,
+      "y": 6,
+      "rotation": 0,
+      "params": {},
+      "ratings": {},
+      "model": null
+    },
+    {
+      "id": "cmp_lout",
+      "kind": "NET",
+      "ref": "",
+      "x": 18,
+      "y": -3,
+      "rotation": 0,
+      "params": {
+        "name": "out"
+      },
+      "ratings": {},
+      "model": null
+    }
+  ],
+  "wires": [
+    {
+      "id": "wir_1",
+      "a": {
+        "component": "cmp_v1",
+        "port": "p"
+      },
+      "b": {
+        "component": "cmp_l1",
+        "port": "p"
+      }
+    },
+    {
+      "id": "wir_2",
+      "a": {
+        "component": "cmp_l1",
+        "port": "n"
+      },
+      "b": {
+        "component": "cmp_c1",
+        "port": "p"
+      }
+    },
+    {
+      "id": "wir_3",
+      "a": {
+        "component": "cmp_c1",
+        "port": "n"
+      },
+      "b": {
+        "component": "cmp_r1",
+        "port": "p"
+      }
+    },
+    {
+      "id": "wir_4",
+      "a": {
+        "component": "cmp_r1",
+        "port": "n"
+      },
+      "b": {
+        "component": "cmp_g2",
+        "port": "g"
+      }
+    },
+    {
+      "id": "wir_5",
+      "a": {
+        "component": "cmp_v1",
+        "port": "n"
+      },
+      "b": {
+        "component": "cmp_g1",
+        "port": "g"
+      }
+    }
+  ],
+  "models": [],
+  "analyses": [
+    {
+      "id": "ana_ac",
+      "name": "AC sweep",
+      "kind": "ac",
+      "source": null,
+      "start": null,
+      "stop": null,
+      "step": null,
+      "sweep": "dec",
+      "points": 400,
+      "fstart": "100",
+      "fstop": "100k",
+      "tstep": null,
+      "tstop": null,
+      "tmax": null,
+      "temperature": "27",
+      "reltol": null,
+      "timeout_s": 60.0,
+      "measurements": [
+        {
+          "id": "mea_f0",
+          "kind": "f_peak",
+          "signal": "v(out)",
+          "fraction": null,
+          "t0": null,
+          "at": null,
+          "label": "Resonant frequency",
+          "expected": {
+            "value": 5032.921210448703,
+            "tolerance_pct": 2.0,
+            "source": "Hand estimate f₀ = 1/(2π√LC)"
+          }
+        }
+      ]
+    }
+  ],
+  "notes": "10 Ω, 1 mH, 1 µF. Output across R peaks at f₀ = 1/(2π√LC) = 5032.9 Hz; Q = ω₀L/R = 3.16."
+}

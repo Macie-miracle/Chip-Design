@@ -7,3 +7,4 @@ ui/dist/
 *.egg-info/
 /data/
 test-results/
+e2e-results.json
