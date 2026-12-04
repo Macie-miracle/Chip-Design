@@ -90,7 +90,7 @@ main { flex: 1; min-width: 0; overflow: auto; }
 .comp.sel { color: var(--accent); }
 .comp.err { color: var(--err); }
 .comp-hit { fill: transparent; }
-.comp text { font-size: 11px; fill: currentColor; stroke: none; }
+.comp text { font-size: 11px; fill: currentColor; stroke: none; pointer-events: none; }
 .comp text.val { fill: var(--muted); }
 .wire-line { stroke: var(--wire); stroke-width: 2; fill: none; }
 .wire.sel .wire-line { stroke: var(--accent); stroke-width: 3; }
