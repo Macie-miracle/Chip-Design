@@ -54,4 +54,8 @@ Status: ✅ implemented and tested end to end · ⚪ visible in the UI but unava
 | CSV results | Export | Full resolution; one column per vector, AC as mag/dB/phase/re/im |
 | `.model` cards | Import (paste) | D, NPN, PNP, NMOS, PMOS types only |
 | Project archive `.mwb.zip` | Export + import | Lossless; verified by SHA-256 and a round-trip test |
+| Library drawing sheet (SVG, DXF R12) | Export | Box-level Reference Concept geometry |
+| Library assembly (glTF 2.0) | Export | Boxes per part, no materials beyond colour |
+| Library BOM (CSV), release package (ZIP) | Export | — |
+| Library catalog (CSV, JSON) | Import | New records start without engineering assets |
 | KiCad, Verilog, VCD, GDSII, LEF/DEF, SDC, STEP | — | Scheduled with their phases |

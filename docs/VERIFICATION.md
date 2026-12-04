@@ -52,6 +52,12 @@ Screenshots: [design](screenshots/01-design.png), [AC run](screenshots/02-simula
 [transient results](screenshots/03-results-tran.png), [reports](screenshots/04-reports.png),
 [AC comparison](screenshots/05-results-ac.png).
 
+## Engineering Library
+
+`service/tests/test_hw.py`: 12 passed. `ui/e2e/library-ui.mjs`: 21 of 21 checks passed (Chromium, 1400 px and 390 px wide).
+Every seed SKU builds with no clashes or envelope violations, and its calculations come out Pass or Pass with warnings.
+Details and screenshots: [LIBRARY.md](LIBRARY.md).
+
 ## Known limitations found during verification
 
 - Solver processes run as the service user. `rlimit`s and isolated directories are applied, but no

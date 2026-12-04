@@ -7,7 +7,14 @@ run manifests, rerun-from-manifest, an engineering calculator panel and annotate
 Phases 2–4 (DEVSIM, KiCad, Verilator/Yosys/OpenROAD, RV32I/Spike, gem5, packaging) appear in the UI
 as visibly unavailable, with the missing dependency explained.
 
+**New: Engineering Library.** A Library tab for laptops, CPUs, GPUs, accelerators, server boards and racks:
+browse 29 products and 36 SKUs across 12 brands, then inspect true-scale 3D assemblies, 2D drawings, schematics,
+calculations and BOMs. Copy a product, assembly or asset into a project, customize it with live impact flags,
+and take it through approval to a release package. See [docs/LIBRARY.md](docs/LIBRARY.md).
+
 ![Schematic editor](docs/screenshots/01-design.png)
+
+![Engineering Library product page](docs/screenshots/lib-product.png)
 
 ## Run it in your web browser
 
@@ -57,11 +64,12 @@ Projects are stored in `~/.microelectronics-workbench` (override with `--data` o
 ## Tests
 
 ```bash
-scripts/test.sh            # pytest (56 tests incl. real-ngspice acceptance) + typecheck + browser e2e
+scripts/test.sh            # pytest (incl. real-ngspice acceptance and Library workflows) + typecheck + browser e2e (circuit and Library)
 ```
 
 ## Documentation
 
+- [Engineering Library: catalog, Copy to Project, impact flags, release](docs/LIBRARY.md)
 - [Architecture, design schema and solver-adapter registry](docs/ARCHITECTURE.md)
 - [Implemented-capability matrix and interop](docs/CAPABILITIES.md)
 - [Verification report](docs/VERIFICATION.md)
