@@ -1,0 +1,27 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install ngspice
+        run: sudo apt-get update && sudo apt-get install -y ngspice
+      - name: Install service
+        run: pip install -e "service[test]"
+      - name: Install UI
+        run: cd ui && npm ci
+      - name: Install Playwright Chromium
+        run: cd ui && npx --yes playwright@1 install --with-deps chromium && npm install --no-save playwright@1
+      - name: Service tests, UI build, browser e2e
+        run: scripts/test.sh
