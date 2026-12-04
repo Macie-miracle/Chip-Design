@@ -81,7 +81,7 @@ main { flex: 1; min-width: 0; overflow: auto; }
 .toolbar { display: flex; gap: 4px; flex-wrap: wrap; padding: 6px; background: var(--panel); border-bottom: 1px solid var(--line); align-items: center; }
 .toolbar button { padding: 2px 8px; font-size: 13px; }
 .toolbar .sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
-.canvas-hint { font-size: 12px; color: var(--muted); padding: 2px 8px; display: flex; justify-content: space-between; background: var(--canvas); }
+.canvas-hint { font-size: 12px; color: var(--muted); padding: 2px 8px; display: flex; justify-content: space-between; gap: 8px; background: var(--canvas); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 22px; flex: none; }
 .schematic { flex: 1; width: 100%; background: var(--canvas); touch-action: none; user-select: none; }
 .schematic.mode-place { cursor: crosshair; }
 .bg { fill-opacity: 1; }

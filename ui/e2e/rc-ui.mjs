@@ -16,7 +16,7 @@ const check = (name, ok, detail = "") => {
 };
 
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+const page = await browser.newPage({ viewport: { width: Number(process.env.E2E_WIDTH || 1400), height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 const shot = async (name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: `${SHOTS}/${name}.png` }); } };
@@ -29,9 +29,13 @@ try {
   await tid("schematic").waitFor();
 
   // grid unit -> screen point (initial view: translate 200,200 scale 1.4, 10 px per unit)
-  const box = await tid("schematic").boundingBox();
-  const at = (gx, gy) => [box.x + 200 + gx * 14, box.y + 200 + gy * 14];
-  const place = async (kind, gx, gy) => { await tid(`place-${kind}`).click(); const [x, y] = at(gx, gy); await page.mouse.click(x, y); };
+  // Re-measure the canvas before every click: panels around it can change size as the design changes.
+  const place = async (kind, gx, gy) => {
+    await tid(`place-${kind}`).click();
+    const box = await tid("schematic").boundingBox();
+    await page.mouse.click(box.x + 200 + gx * 14, box.y + 200 + gy * 14);
+    await page.waitForTimeout(50);
+  };
 
   await place("V", 0, 0);
   await place("R", 6, -6);
