@@ -27,6 +27,7 @@ from .store import ConflictError, ProjectStore, StoreError, diff_designs, read_j
 class CreateProject(BaseModel):
     name: str = "Untitled circuit"
     example: Optional[str] = None
+    template: Optional[str] = None   # board templates, e.g. "leonardo_module", "leonardo_pcb"
     description: str = ""
 
 
@@ -93,6 +94,15 @@ def create_app(data_dir: Optional[str] = None, static_dir: Optional[str] = None)
     @app.post("/api/projects")
     def create(body: CreateProject) -> dict[str, Any]:
         design = None
+        if body.template:
+            from .boards.templates import TEMPLATES, make
+            if body.template not in TEMPLATES:
+                raise HTTPException(404, f"Unknown template {body.template!r}")
+            name = body.name if body.name and body.name != "Untitled circuit" else None
+            design = make(body.template, name)
+            assign_refs(design)
+            return store.create_project(design.name, design, body.description or TEMPLATES[body.template],
+                                        example=body.template)
         if body.example:
             if body.example not in EXAMPLES:
                 raise HTTPException(404, f"Unknown example {body.example!r}")
@@ -250,6 +260,10 @@ def create_app(data_dir: Optional[str] = None, static_dir: Optional[str] = None)
             return compute(cid, values)
         except KeyError:
             raise HTTPException(404, f"Unknown calculator {cid!r}")
+
+    # ---------- board-level design (Arduino Leonardo): boards, checks, PCB, sketch, exports
+    from .boards.routes import register as register_boards
+    register_boards(app)
 
     # ---------- engineering Library (flagships and SKUs) and hardware projects
     register_hw(app, store.root)

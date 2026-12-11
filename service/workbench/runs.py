@@ -44,6 +44,9 @@ class RunManager:
     def validate(self, design: Design, analysis: Optional[Analysis] = None) -> dict[str, Any]:
         nl = build_netlist(design)
         diags = [d.as_dict() for d in nl.diagnostics]
+        if design.workflow != "circuit":
+            from .boards.checks import analyze
+            diags += [d.as_dict() for d in analyze(design, nl).diagnostics]
         cmd = None
         if analysis is not None and nl.ok:
             cmd, ad = analysis_command(design, nl, analysis)

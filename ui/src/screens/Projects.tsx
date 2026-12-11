@@ -26,6 +26,19 @@ export function Projects({ caps, currentPid, open, revision, onRestored }: Props
     if (currentPid) api.revisions(currentPid).then((r) => { setRevs(r); if (r.length) setCmp({ a: Math.max(1, r.length - 1), b: r.length, diff: null }); });
   }, [currentPid, revision]);
 
+  const [boards, setBoards] = useState<{ id: string; name: string; sku: string; templates: { id: string; description: string }[] }[]>([]);
+  const [boardId, setBoardId] = useState("leonardo");
+  const [boardName, setBoardName] = useState("");
+  useEffect(() => { api.boards().then(setBoards).catch(() => setBoards([])); }, []);
+  const createFromTemplate = async (template: string) => {
+    setError("");
+    try {
+      const p = await api.createProject(boardName, undefined, template);
+      await refresh();
+      open(p.id);
+    } catch (e) { setError((e as Error).message); }
+  };
+
   const create = async (example?: string) => {
     setError("");
     try {
@@ -52,6 +65,24 @@ export function Projects({ caps, currentPid, open, revision, onRestored }: Props
         <ul className="ws-list">
           {ws.filter((w) => !w.available).map((w) => <li key={w.id} className="muted small"><b>{w.label}</b>: {w.reason}</li>)}
         </ul>
+        <h3>New board project</h3>
+        <div className="row">
+          <label>Board
+            <select value={boardId} onChange={(e) => setBoardId(e.target.value)} data-testid="board-picker">
+              {boards.map((b) => <option key={b.id} value={b.id}>{b.name} ({b.sku})</option>)}
+            </select>
+          </label>
+          <label>Project name (optional)<input value={boardName} placeholder="Leonardo project" onChange={(e) => setBoardName(e.target.value)} data-testid="board-name" /></label>
+        </div>
+        <div className="board-new">
+          {(boards.find((b) => b.id === boardId)?.templates ?? []).map((t) => (
+            <div key={t.id} className="opt">
+              <h4>{t.id === "leonardo_module" ? "Arduino Leonardo module" : "Leonardo-compatible PCB"}</h4>
+              <p className="small muted">{t.description}</p>
+              <button className="primary" data-testid={`template-${t.id}`} onClick={() => createFromTemplate(t.id)}>Create</button>
+            </div>
+          ))}
+        </div>
         <h3>Open an example</h3>
         <ul className="examples">
           {examples.map((x) => (

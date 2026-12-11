@@ -66,3 +66,25 @@ Details and screenshots: [LIBRARY.md](LIBRARY.md).
   `running` stays that way (it is reported, not hidden).
 - Only one analysis per run; parameter, temperature and noise sweeps are not implemented.
 - The browser test covers Chromium only. Keyboard operation was checked by hand, not automatically.
+
+## Arduino Leonardo design (11 December 2026)
+
+Environment: Linux x86_64, Python 3.13, ngspice-42, Node 22, Chromium via Playwright.
+
+| Suite | Result |
+|---|---|
+| `pytest` (all service tests, real ngspice) | 79 passed (11 new in `test_leonardo.py`) |
+| UI typecheck and production build | Pass |
+| `ui/e2e/rc-ui.mjs` / `library-ui.mjs` (existing) | 12/12, 21/21 |
+| `ui/e2e/leonardo-ui.mjs` (new) | 31/31 |
+
+| Requested workflow | Result |
+|---|---|
+| Module project, LED on D9 + I²C sensor on SDA/D2, SCL/D3, built in the browser | ✅ Board view (net, connections, both D2 pads), schematic highlight, PCB shield pads and the exported `.ino` (`LED1_PIN = 9`, `U1.SDA -> SDA = D2`, `U1.SCL -> D3`) agree. Downloaded `.ino` equals the editor text. |
+| D4 and A6 assigned to incompatible functions | ✅ `alias_conflict` on "D4/A6 (PD4)", linked to net D4 and both ports; D4 pad marked in the board view. |
+| Leonardo-compatible PCB from the template, save and reopen | ✅ After moving/rotating footprints and editing the outline: reload keeps the PCB JSON identical, all 356 pin-net assignments identical, orientation and geometry intact. Electrical checks 0 errors; DRC 0 errors (127 unrouted connections, warning). |
+| Manufacturing files vs layout | ✅ Gerber/Excellon read back: every pad flash, mask opening, drill hit (PTH and 4 NPTH) and the 68.58 × 53.34 mm profile match. A tampered file is detected (unit test). |
+
+Not verified: board geometry and reference-circuit values against Arduino's A000057 CAD files and schematic PDF
+(docs.arduino.cc downloads were blocked in this environment); no sketch was compiled with arduino-cli or flashed to
+hardware; the reference PCB is not routed.

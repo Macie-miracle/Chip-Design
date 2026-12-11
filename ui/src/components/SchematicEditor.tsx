@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Component, Design, Diagnostic, Kind, Library, PortRef } from "../types";
+import type { Component, Design, Diagnostic, Highlight, Kind, Library, PortRef } from "../types";
 import { newId } from "../util";
-import { GRID, SymbolBody, valueText } from "./Symbols";
+import { partBox, partOf, portsOf, TWO_PIN_BODIES } from "../partsUtil";
+import { GRID, PartBody, SymbolBody, valueText } from "./Symbols";
 
 export type Selection = { type: "component" | "wire"; id: string } | null;
-type Mode = { kind: "select" } | { kind: "place"; what: Kind } | { kind: "wire" };
+type Mode = { kind: "select" } | { kind: "place"; what: Kind; part?: string } | { kind: "wire" };
 
 interface Props {
   design: Design;
@@ -16,6 +17,10 @@ interface Props {
   setSelection: (s: Selection) => void;
   diagnostics: Diagnostic[];
   portNet: Record<string, string>;
+  /** Board-level: highlight a signal (all alias ports of the board) and/or a net. */
+  highlight?: Highlight | null;
+  boardLabelSignal?: Record<string, string>;
+  onPortSelect?: (h: Highlight) => void;
 }
 
 export function portPos(c: Pick<Component, "x" | "y" | "rotation">, p: { x: number; y: number }): [number, number] {
@@ -31,7 +36,12 @@ export function nextRef(design: Design, prefix: string): string {
   return `${prefix}${i}`;
 }
 
-export function makeComponent(design: Design, lib: Library, kind: Kind, x: number, y: number): Component {
+export function makeComponent(design: Design, lib: Library, kind: Kind, x: number, y: number, part?: string): Component {
+  if (kind === "U" && part) {
+    const p = lib.parts[part];
+    const params: Record<string, string> = {};
+    return { id: newId("cmp"), kind, ref: nextRef(design, p.prefix), x, y, rotation: 0, params, ratings: {}, model: null, part };
+  }
   const spec = lib.kinds[kind];
   const params: Record<string, string> = {};
   for (const p of spec.params) if (p.default !== "") params[p.name] = p.default;
@@ -53,7 +63,11 @@ export function makeComponent(design: Design, lib: Library, kind: Kind, x: numbe
 const PLACEABLE: Kind[] = ["R", "C", "L", "V", "I", "D", "Q", "M", "GND", "NET"];
 
 export function SchematicEditor(props: Props) {
-  const { design, library, update, undo, redo, selection, setSelection, diagnostics, portNet } = props;
+  const { design, library, update, undo, redo, selection, setSelection, diagnostics, portNet, highlight, boardLabelSignal, onPortSelect } = props;
+  const boardLevel = design.workflow !== "circuit";
+  const partChoices = useMemo(() => Object.values(library.parts ?? {}).filter((p) =>
+    design.workflow === "arduino_pcb" ? p.category !== "board" : design.workflow === "arduino_module" ? p.category === "peripheral" || p.category === "board" : false),
+  [library.parts, design.workflow]);
   const svgRef = useRef<SVGSVGElement>(null);
   const [view, setView] = useState({ x: 200, y: 200, s: 1.4 });
   const [mode, setMode] = useState<Mode>({ kind: "select" });
@@ -89,12 +103,12 @@ export function SchematicEditor(props: Props) {
   const portXY = (ref: PortRef): [number, number] | null => {
     const c = comps.get(ref.component);
     if (!c) return null;
-    const p = library.kinds[c.kind].ports.find((q) => q.name === ref.port);
+    const p = portsOf(c, library).find((q) => q.name === ref.port);
     return p ? portPos(compAt(c), p) : null;
   };
 
-  const place = (what: Kind, gx: number, gy: number) => {
-    const created = makeComponent(design, library, what, Math.round(gx), Math.round(gy));
+  const place = (what: Kind, gx: number, gy: number, part?: string) => {
+    const created = makeComponent(design, library, what, Math.round(gx), Math.round(gy), part);
     update((d) => ({ ...d, components: [...d.components, created] }));
     setSelection({ type: "component", id: created.id });
   };
@@ -129,12 +143,13 @@ export function SchematicEditor(props: Props) {
   const fit = useCallback(() => {
     const svg = svgRef.current;
     if (!svg || design.components.length === 0) return;
-    const xs = design.components.map((c) => c.x), ys = design.components.map((c) => c.y);
+    const pts = design.components.flatMap((c) => [[c.x, c.y] as [number, number], ...portsOf(c, library).map((p) => portPos(c, p))]);
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
     const minX = Math.min(...xs) - 6, maxX = Math.max(...xs) + 6, minY = Math.min(...ys) - 6, maxY = Math.max(...ys) + 6;
     const r = svg.getBoundingClientRect();
     const s = Math.max(0.4, Math.min(2, Math.min(r.width / ((maxX - minX) * GRID), r.height / ((maxY - minY) * GRID))));
     setView({ s, x: r.width / 2 - ((minX + maxX) / 2) * GRID * s, y: r.height / 2 - ((minY + maxY) / 2) * GRID * s });
-  }, [design.components]);
+  }, [design.components, library]);
 
   // fit once when a project opens
   // Fit once when the editor opens on an existing design (not while drawing a new one).
@@ -180,7 +195,7 @@ export function SchematicEditor(props: Props) {
     if (k === "Enter" && mode.kind === "place") {
       const r = svgRef.current!.getBoundingClientRect();
       const [gx, gy] = toWorld(r.left + r.width / 2, r.top + r.height / 2);
-      place(mode.what, gx, gy);
+      place(mode.what, gx, gy, mode.part);
       setMode({ kind: "select" });
     }
   };
@@ -189,7 +204,7 @@ export function SchematicEditor(props: Props) {
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
     if (mode.kind === "place") {
       const [gx, gy] = toWorld(e.clientX, e.clientY);
-      place(mode.what, gx, gy);
+      place(mode.what, gx, gy, mode.part);
       if (!e.shiftKey) setMode({ kind: "select" });
       return;
     }
@@ -235,6 +250,11 @@ export function SchematicEditor(props: Props) {
   const onPortDown = (e: React.PointerEvent, ref: PortRef) => {
     e.stopPropagation();
     if (mode.kind === "place") return;
+    if (onPortSelect) {
+      const c = comps.get(ref.component);
+      const sig = c && partOf(c, library)?.category === "board" ? boardLabelSignal?.[ref.port] ?? null : null;
+      onPortSelect({ signal: sig, net: portNet[`${ref.component}.${ref.port}`] ?? null, source: "schematic" });
+    }
     if (!pending) { setPending(ref); return; }
     if (pending.component === ref.component && pending.port === ref.port) { setPending(null); return; }
     const a = pending;
@@ -244,6 +264,19 @@ export function SchematicEditor(props: Props) {
     if (!exists) update((d) => ({ ...d, wires: [...d.wires, { id: newId("wir"), a, b: ref }] }));
     setPending(null);
   };
+
+  function highlightPorts(cid: string): Set<string> {
+    const out = new Set<string>();
+    if (!highlight) return out;
+    const c = comps.get(cid);
+    if (!c) return out;
+    const isBoardPart = partOf(c, library)?.category === "board";
+    for (const p of portsOf(c, library)) {
+      if (highlight.net && portNet[`${cid}.${p.name}`] === highlight.net) out.add(p.name);
+      if (isBoardPart && highlight.signal && boardLabelSignal?.[p.name] === highlight.signal) out.add(p.name);
+    }
+    return out;
+  }
 
   const wirePath = (a: [number, number], b: [number, number]) =>
     `M${a[0] * GRID} ${a[1] * GRID}H${b[0] * GRID}V${b[1] * GRID}`;
@@ -256,7 +289,14 @@ export function SchematicEditor(props: Props) {
         <button className={mode.kind === "select" ? "on" : ""} onClick={() => { setMode({ kind: "select" }); setPending(null); }} title="Select (Esc)">Select</button>
         <button className={mode.kind === "wire" ? "on" : ""} onClick={() => setMode({ kind: "wire" })} title="Wire (W): click two terminals" data-testid="tool-wire">Wire</button>
         <span className="sep" />
-        {PLACEABLE.map((k) => (
+        {boardLevel && (
+          <select data-testid="place-part" aria-label="Place a part" value=""
+            onChange={(e) => { if (e.target.value) setMode({ kind: "place", what: "U", part: e.target.value }); }}>
+            <option value="">Place part…</option>
+            {partChoices.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+          </select>
+        )}
+        {PLACEABLE.filter((k) => !boardLevel || ["R", "C", "GND", "NET"].includes(k)).map((k) => (
           <button key={k} data-testid={`place-${k}`} className={mode.kind === "place" && mode.what === k ? "on" : ""}
             onClick={() => setMode({ kind: "place", what: k })} title={`${library.kinds[k].label} (Shift+${library.kinds[k].hotkey.toUpperCase()})`}>
             {library.kinds[k].label}
@@ -274,7 +314,7 @@ export function SchematicEditor(props: Props) {
         <label className="chk"><input type="checkbox" checked={showGrid} onChange={(e) => setShowGrid(e.target.checked)} /> Grid</label>
       </div>
       <div className="canvas-hint">
-        {mode.kind === "place" ? `Click to place ${library.kinds[mode.what].label} (hold Shift to place several, Esc to stop)` :
+        {mode.kind === "place" ? `Click to place ${mode.part ? library.parts[mode.part].label : library.kinds[mode.what].label} (hold Shift to place several, Esc to stop)` :
           pending ? "Click a second terminal to connect, or Esc" :
             mode.kind === "wire" ? "Click a terminal to start a wire" : "Drag parts to move · drag background to pan · wheel to zoom · snap: 1 grid unit"}
         <span className="coords">x {Math.round(mouse[0])}, y {Math.round(mouse[1])}</span>
@@ -293,8 +333,9 @@ export function SchematicEditor(props: Props) {
             const a = portXY(w.a), b = portXY(w.b);
             if (!a || !b) return null;
             const sel = selection?.type === "wire" && selection.id === w.id;
+            const hl = !!highlight?.net && portNet[`${w.a.component}.${w.a.port}`] === highlight.net;
             return (
-              <g key={w.id} className={`wire ${sel ? "sel" : ""}`} onPointerDown={(e) => { e.stopPropagation(); setSelection({ type: "wire", id: w.id }); }}>
+              <g key={w.id} className={`wire ${sel ? "sel" : ""} ${hl ? "hl" : ""}`} onPointerDown={(e) => { e.stopPropagation(); setSelection({ type: "wire", id: w.id }); }}>
                 <path d={wirePath(a, b)} className="wire-hit" />
                 <path d={wirePath(a, b)} className="wire-line" />
                 <title>{portNet[`${w.a.component}.${w.a.port}`] ?? ""}</title>
@@ -311,31 +352,47 @@ export function SchematicEditor(props: Props) {
             const ly = c.kind === "NET" ? -6 : vertical || c.kind === "V" || c.kind === "I" ? -4 : -14;
             const anchor = c.kind === "NET" || vertical || c.kind === "V" || c.kind === "I" ? "start" : "middle";
             const rotVertical = (c.kind === "V" || c.kind === "I") ? !vertical : vertical;
+            const pdef = partOf(c, library);
+            if (pdef && !TWO_PIN_BODIES.has(pdef.body)) {
+              const b = partBox(pdef);
+              return (
+                <g key={c.id} transform={`translate(${c.x * GRID},${c.y * GRID})`}
+                  className={`comp part ${sel ? "sel" : ""} ${errorIds.has(c.id) ? "err" : ""}`}
+                  data-testid={`comp-${tags.get(c.id)}`} onPointerDown={(e) => onCompDown(e, c0)}>
+                  <g transform={`rotate(${c.rotation})`}><PartBody part={pdef} hlPorts={highlightPorts(c.id)} /></g>
+                  <text x={0} y={b.y0 * GRID - 6} textAnchor="middle" className="ref">{c.ref}</text>
+                  <text x={0} y={b.y1 * GRID + 14} textAnchor="middle" className="val">{pdef.value}</text>
+                </g>
+              );
+            }
             return (
               <g key={c.id} transform={`translate(${c.x * GRID},${c.y * GRID})`}
                 className={`comp ${sel ? "sel" : ""} ${errorIds.has(c.id) ? "err" : ""}`}
                 data-testid={`comp-${tags.get(c.id)}`} onPointerDown={(e) => onCompDown(e, c0)}>
                 <rect x={-32} y={-32} width={64} height={64} className="comp-hit" />
-                <g transform={`rotate(${c.rotation})`}><SymbolBody kind={c.kind} model={c.model} /></g>
+                <g transform={`rotate(${c.rotation})`}>{pdef ? <PartBody part={pdef} hlPorts={new Set()} /> : <SymbolBody kind={c.kind} model={c.model} />}</g>
                 {c.kind !== "GND" && (
                   <text x={rotVertical ? 20 : lx} y={rotVertical ? -4 : ly} textAnchor={rotVertical ? "start" : anchor} className="ref">{label}</text>
                 )}
                 {c.kind !== "GND" && c.kind !== "NET" && (
-                  <text x={rotVertical ? 20 : lx} y={rotVertical ? 10 : 22} textAnchor={rotVertical ? "start" : anchor} className="val">{valueText(c)}</text>
+                  <text x={rotVertical ? 20 : lx} y={rotVertical ? 10 : 22} textAnchor={rotVertical ? "start" : anchor} className="val">{pdef ? pdef.value : valueText(c)}</text>
                 )}
               </g>
             );
           })}
           {design.components.map((c0) => {
             const c = compAt(c0);
-            return library.kinds[c.kind].ports.map((p) => {
+            const isBoard = partOf(c, library)?.category === "board" || (c.kind === "U" && partOf(c, library)?.category !== "peripheral");
+            const hlp = highlightPorts(c.id);
+            return portsOf(c, library).map((p) => {
               const [x, y] = portPos(c, p);
               const key = `${c.id}.${p.name}`;
               const isPending = pending?.component === c.id && pending.port === p.name;
-              const connected = (wireCount.get(key) || 0) > 0 || c.kind === "GND" || c.kind === "NET";
+              const connected = (wireCount.get(key) || 0) > 0 || c.kind === "GND" || c.kind === "NET" || (key in portNet && isBoard);
+              const unusedBoardPin = isBoard && (wireCount.get(key) || 0) === 0;
               return (
-                <circle key={key} cx={x * GRID} cy={y * GRID} r={mode.kind === "wire" || pending ? 4.5 : 3.5}
-                  className={`port ${connected ? "conn" : "open"} ${isPending ? "pending" : ""}`}
+                <circle key={key} cx={x * GRID} cy={y * GRID} r={hlp.has(p.name) ? 5 : mode.kind === "wire" || pending ? 4.5 : unusedBoardPin ? 2.5 : 3.5}
+                  className={`port ${unusedBoardPin ? "idle" : connected ? "conn" : "open"} ${isPending ? "pending" : ""} ${hlp.has(p.name) ? "hl" : ""}`}
                   data-testid={`port-${tags.get(c.id)}-${p.name}`}
                   onPointerDown={(e) => onPortDown(e, { component: c.id, port: p.name })}>
                   <title>{`${c.ref || c.kind}.${p.name}${portNet[key] ? ` → net ${portNet[key]}` : ""}`}</title>

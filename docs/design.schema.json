@@ -189,6 +189,29 @@
       "title": "Analysis",
       "type": "object"
     },
+    "BoardSettings": {
+      "additionalProperties": false,
+      "description": "Board-level project settings (Arduino workflows).",
+      "properties": {
+        "board": {
+          "const": "leonardo",
+          "default": "leonardo",
+          "title": "Board",
+          "type": "string"
+        },
+        "mode": {
+          "default": "module",
+          "enum": [
+            "module",
+            "pcb"
+          ],
+          "title": "Mode",
+          "type": "string"
+        }
+      },
+      "title": "BoardSettings",
+      "type": "object"
+    },
     "Component": {
       "additionalProperties": false,
       "properties": {
@@ -207,7 +230,8 @@
             "V",
             "I",
             "GND",
-            "NET"
+            "NET",
+            "U"
           ],
           "title": "Kind",
           "type": "string"
@@ -263,6 +287,18 @@
           ],
           "default": null,
           "title": "Model"
+        },
+        "part": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Part"
         }
       },
       "required": [
@@ -428,6 +464,221 @@
       "title": "ModelDef",
       "type": "object"
     },
+    "PcbFootprint": {
+      "additionalProperties": false,
+      "properties": {
+        "component": {
+          "title": "Component",
+          "type": "string"
+        },
+        "footprint": {
+          "title": "Footprint",
+          "type": "string"
+        },
+        "x": {
+          "default": 0.0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "default": 0.0,
+          "title": "Y",
+          "type": "number"
+        },
+        "rotation": {
+          "default": 0,
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ],
+          "title": "Rotation",
+          "type": "integer"
+        },
+        "side": {
+          "default": "top",
+          "enum": [
+            "top",
+            "bottom"
+          ],
+          "title": "Side",
+          "type": "string"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "component",
+        "footprint"
+      ],
+      "title": "PcbFootprint",
+      "type": "object"
+    },
+    "PcbHole": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "title": "Y",
+          "type": "number"
+        },
+        "drill": {
+          "default": 3.2,
+          "title": "Drill",
+          "type": "number"
+        },
+        "label": {
+          "default": "Mounting hole",
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "PcbHole",
+      "type": "object"
+    },
+    "PcbLayout": {
+      "additionalProperties": false,
+      "properties": {
+        "units": {
+          "const": "mm",
+          "default": "mm",
+          "title": "Units",
+          "type": "string"
+        },
+        "outline": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "title": "Outline",
+          "type": "array"
+        },
+        "holes": {
+          "items": {
+            "$ref": "#/$defs/PcbHole"
+          },
+          "title": "Holes",
+          "type": "array"
+        },
+        "footprints": {
+          "items": {
+            "$ref": "#/$defs/PcbFootprint"
+          },
+          "title": "Footprints",
+          "type": "array"
+        },
+        "tracks": {
+          "items": {
+            "$ref": "#/$defs/PcbTrack"
+          },
+          "title": "Tracks",
+          "type": "array"
+        },
+        "rules": {
+          "$ref": "#/$defs/PcbRules"
+        },
+        "thickness_mm": {
+          "default": 1.6,
+          "title": "Thickness Mm",
+          "type": "number"
+        }
+      },
+      "title": "PcbLayout",
+      "type": "object"
+    },
+    "PcbRules": {
+      "additionalProperties": false,
+      "properties": {
+        "clearance": {
+          "default": 0.2,
+          "title": "Clearance",
+          "type": "number"
+        },
+        "track_width": {
+          "default": 0.25,
+          "title": "Track Width",
+          "type": "number"
+        },
+        "edge_clearance": {
+          "default": 0.3,
+          "title": "Edge Clearance",
+          "type": "number"
+        },
+        "min_drill": {
+          "default": 0.3,
+          "title": "Min Drill",
+          "type": "number"
+        },
+        "min_annular": {
+          "default": 0.15,
+          "title": "Min Annular",
+          "type": "number"
+        },
+        "mask_expansion": {
+          "default": 0.05,
+          "title": "Mask Expansion",
+          "type": "number"
+        }
+      },
+      "title": "PcbRules",
+      "type": "object"
+    },
+    "PcbTrack": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "net": {
+          "title": "Net",
+          "type": "string"
+        },
+        "layer": {
+          "default": "F.Cu",
+          "enum": [
+            "F.Cu",
+            "B.Cu"
+          ],
+          "title": "Layer",
+          "type": "string"
+        },
+        "width": {
+          "default": 0.25,
+          "title": "Width",
+          "type": "number"
+        },
+        "points": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "title": "Points",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "net"
+      ],
+      "title": "PcbTrack",
+      "type": "object"
+    },
     "PortRef": {
       "additionalProperties": false,
       "properties": {
@@ -445,6 +696,37 @@
         "port"
       ],
       "title": "PortRef",
+      "type": "object"
+    },
+    "Sketch": {
+      "additionalProperties": false,
+      "properties": {
+        "example": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "blink",
+            "analog",
+            "i2c",
+            "hid"
+          ],
+          "title": "Example",
+          "type": "string"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text"
+        }
+      },
+      "title": "Sketch",
       "type": "object"
     },
     "Wire": {
@@ -473,7 +755,7 @@
   "additionalProperties": false,
   "properties": {
     "schema_version": {
-      "default": "1.0.0",
+      "default": "1.1.0",
       "title": "Schema Version",
       "type": "string"
     },
@@ -488,10 +770,47 @@
       "type": "string"
     },
     "workflow": {
-      "const": "circuit",
       "default": "circuit",
+      "enum": [
+        "circuit",
+        "arduino_module",
+        "arduino_pcb"
+      ],
       "title": "Workflow",
       "type": "string"
+    },
+    "board": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BoardSettings"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "pcb": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PcbLayout"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "sketch": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Sketch"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "components": {
       "items": {

@@ -235,3 +235,70 @@ input.num { width: 90px; }
   .viewer-tree { width: auto; max-height: 220px; }
   .svgpane svg { min-width: 0; }
 }
+
+/* ---- board-level design (Arduino Leonardo) */
+.part-body { fill: color-mix(in srgb, var(--canvas) 85%, var(--accent) 5%); stroke: currentColor; stroke-width: 1.6; }
+.part-body.board { fill: color-mix(in srgb, #0f7d8c 10%, var(--canvas)); stroke: #0f7d8c; }
+.part-title { font-size: 12px !important; font-weight: 700; fill: #0f7d8c !important; }
+.part-sub { font-size: 9px !important; fill: var(--muted) !important; }
+.pin line { stroke: currentColor; stroke-width: 1.4; }
+.pin text { font-size: 8.5px !important; fill: currentColor; }
+.pin.hl line { stroke: #e07a00; stroke-width: 3; }
+.pin.hl text { fill: #e07a00 !important; font-weight: 700; }
+.port.idle { fill: var(--canvas); stroke: var(--muted); }
+.port.hl { fill: #e07a00; stroke: #e07a00; }
+.wire.hl .wire-line { stroke: #e07a00; stroke-width: 3.5; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.chip { border-radius: 14px; padding: 2px 10px; font-size: 12px; border: 1px solid var(--line); background: var(--panel); }
+.chip.on { background: var(--accent); color: white; border-color: var(--accent); }
+.board-layout { display: flex; height: 100%; min-height: 0; }
+.board-layout .center { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: auto; padding: 8px 12px; }
+.board-layout .side { width: 330px; flex: none; border-left: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 10px 12px; }
+.boardview, .pcbview { width: 100%; background: #12343a; border-radius: 8px; user-select: none; touch-action: none; }
+.pcbview { background: #1b1f24; flex: 1; min-height: 420px; }
+.bv-outline { fill: #0f7d8c; stroke: #8fd3dc; stroke-width: 2; }
+.bv-feature rect { fill: #c9d2d6; stroke: #33454a; }
+.bv-feature.ic rect, .bv-feature.crystal rect { fill: #22292c; }
+.bv-feature.led rect { fill: #f2c94c; }
+.bv-feature.jack rect, .bv-feature.usb rect { fill: #9aa5a8; }
+.bv-feature text { font-size: 22px; fill: #e8f6f8; }
+.bv-hole { fill: #12343a; stroke: #d9b45a; stroke-width: 6; }
+.bv-header { fill: #1d1d1d; }
+.bv-pad { fill: #d9b45a; stroke: #6d5413; stroke-width: 3; cursor: pointer; }
+.bv-pad.dim { opacity: 0.25; }
+.bv-pad.used { stroke: #7cf27c; stroke-width: 9; }
+.bv-pad.conflict { stroke: #ff5050; stroke-width: 10; }
+.bv-pad.sel { fill: #ff9a1f; stroke: white; stroke-width: 10; }
+.bv-label { font-size: 26px; fill: white; pointer-events: none; font-weight: 600; }
+.bv-label.dim { opacity: 0.3; }
+.bv-keepout { fill: rgba(255,80,80,0.12); stroke: rgba(255,120,120,0.6); stroke-dasharray: 10 8; stroke-width: 3; }
+.status-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
+.kv { font-size: 13px; border-collapse: collapse; width: 100%; }
+.kv th { text-align: left; color: var(--muted); font-weight: 500; padding: 2px 8px 2px 0; vertical-align: top; width: 38%; }
+.kv td { padding: 2px 0; }
+.pcb-outline { fill: #20402a; stroke: #e6e6a0; stroke-width: 0.2; }
+.pcb-court { fill: rgba(0,0,0,0.001); stroke: #7a8a99; stroke-width: 0.06; stroke-dasharray: 0.3 0.2; }
+.pcb-court.sel { stroke: #4fc3f7; stroke-width: 0.15; stroke-dasharray: none; fill: rgba(79,195,247,0.08); }
+.pcb-fp { cursor: move; }
+.pcb-silk { stroke: #f0f0f0; stroke-width: 0.15; fill: none; }
+.pcb-pad { fill: #c8504a; cursor: pointer; }
+.pcb-pad.tht { fill: #d9b45a; }
+.pcb-pad.bottom { fill: #4a78c8; }
+.pcb-pad.hl { fill: #ff9a1f; stroke: white; stroke-width: 0.15; }
+.pcb-drill { fill: #1b1f24; pointer-events: none; }
+.pcb-hole { fill: #1b1f24; stroke: #e6e6a0; stroke-width: 0.12; }
+.pcb-track { fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: 0.9; }
+.pcb-track.F { stroke: #c8504a; } .pcb-track.B { stroke: #4a78c8; }
+.pcb-track.hl { stroke: #ff9a1f; }
+.pcb-rats { stroke: #e0e0e0; stroke-width: 0.08; stroke-dasharray: 0.4 0.3; opacity: 0.7; pointer-events: none; }
+.pcb-rats.hl { stroke: #ff9a1f; stroke-width: 0.16; opacity: 1; }
+.pcb-ref { font-size: 1.1px; fill: #f0f0f0; pointer-events: none; }
+.pcb-keepout { fill: rgba(255,80,80,0.10); stroke: rgba(255,120,120,0.7); stroke-width: 0.1; stroke-dasharray: 0.5 0.4; pointer-events: none; }
+.pcb-vertex { fill: #e6e6a0; stroke: #222; stroke-width: 0.1; cursor: grab; }
+.code-editor { width: 100%; min-height: 460px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.45; tab-size: 2; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+.board-new { display: flex; gap: 12px; flex-wrap: wrap; }
+.board-new .opt { flex: 1 1 260px; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.board-new .opt h4 { margin: 0 0 4px; }
+.exports { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.toolbar select { width: auto; }
+.side td.row input { width: 80px; flex: 1 1 60px; }
