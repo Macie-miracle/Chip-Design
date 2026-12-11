@@ -12,7 +12,15 @@ browse 29 products and 36 SKUs across 12 brands, then inspect true-scale 3D asse
 calculations and BOMs. Copy a product, assembly or asset into a project, customize it with live impact flags,
 and take it through approval to a release package. See [docs/LIBRARY.md](docs/LIBRARY.md).
 
+**New: Arduino Leonardo design.** Start from a ready-made Leonardo module (wire sensors, displays and buttons to its
+headers; the PCB tab gives a shield footprint) or from an editable ATmega32U4 reference design on the Leonardo outline.
+An interactive board view, live wiring checks (shorts, output conflicts, D4/A6-style alias conflicts, voltage
+mismatches), an editable generated `.ino` sketch, a built-in PCB editor with DRC, and Gerber/drill export verified
+against the layout. See [docs/ARDUINO_LEONARDO.md](docs/ARDUINO_LEONARDO.md).
+
 ![Schematic editor](docs/screenshots/01-design.png)
+
+![Arduino Leonardo board view](docs/screenshots/leo-02-board-sda.png)
 
 ![Engineering Library product page](docs/screenshots/lib-product.png)
 
@@ -64,11 +72,12 @@ Projects are stored in `~/.microelectronics-workbench` (override with `--data` o
 ## Tests
 
 ```bash
-scripts/test.sh            # pytest (incl. real-ngspice acceptance and Library workflows) + typecheck + browser e2e (circuit and Library)
+scripts/test.sh            # pytest (incl. real-ngspice acceptance, Library and Leonardo workflows) + typecheck + browser e2e (circuit, Library, Leonardo)
 ```
 
 ## Documentation
 
+- [Arduino Leonardo design: board view, checks, sketch, PCB](docs/ARDUINO_LEONARDO.md)
 - [Engineering Library: catalog, Copy to Project, impact flags, release](docs/LIBRARY.md)
 - [Architecture, design schema and solver-adapter registry](docs/ARCHITECTURE.md)
 - [Implemented-capability matrix and interop](docs/CAPABILITIES.md)

@@ -1,4 +1,5 @@
-import type { Component, Kind } from "../types";
+import type { Component, Kind, PartSpec } from "../types";
+import { partBox } from "../partsUtil";
 
 export const GRID = 10; // px per schematic grid unit
 
@@ -99,4 +100,62 @@ export function valueText(c: Component): string {
     case "NET": return c.params.name ?? "";
     default: return "";
   }
+}
+
+/** Multi-pin part (kind "U"): box with pin stubs and pin names, or a small two-pin body. */
+export function PartBody({ part, hlPorts }: { part: PartSpec; hlPorts: Set<string> }) {
+  const s = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  switch (part.body) {
+    case "led":
+    case "diode":
+      return (
+        <g {...s}>
+          <rect x={-32} y={-14} width={64} height={28} stroke="none" fill="transparent" className="comp-hit" />
+          <path d="M-30 0H-8M8 0H30M8 -9V9" />
+          <path d="M-8 -9V9L8 0Z" fill="currentColor" fillOpacity={0.15} />
+          {part.body === "led" && <path d="M0 -12l6 -6M5 -10l6 -6" strokeWidth={1.2} />}
+        </g>
+      );
+    case "switch":
+      return (
+        <g {...s}>
+          <rect x={-32} y={-14} width={64} height={28} stroke="none" fill="transparent" className="comp-hit" />
+          <path d="M-30 0H-10M10 0H30M-10 0L9 -9" /><circle cx={-10} r={2} /><circle cx={10} r={2} />
+        </g>
+      );
+    case "fuse":
+    case "varistor":
+      return (
+        <g {...s}>
+          <rect x={-32} y={-14} width={64} height={28} stroke="none" fill="transparent" className="comp-hit" />
+          <path d="M-30 0H-10M10 0H30" /><rect x={-10} y={-5} width={20} height={10} />
+          {part.body === "varistor" && <path d="M-12 8H-6L8 -8" strokeWidth={1.2} />}
+        </g>
+      );
+  }
+  const b = partBox(part);
+  const board = part.category === "board";
+  return (
+    <g>
+      <rect x={b.x0 * GRID} y={b.y0 * GRID} width={(b.x1 - b.x0) * GRID} height={(b.y1 - b.y0) * GRID}
+        className={`part-body ${board ? "board" : ""}`} />
+      {board && <text x={0} y={(b.y0 + 2) * GRID} textAnchor="middle" className="part-title">ARDUINO LEONARDO</text>}
+      {board && <text x={0} y={(b.y0 + 3.6) * GRID} textAnchor="middle" className="part-sub">ATmega32U4 · 16 MHz · 5 V</text>}
+      {part.ports.map((p) => {
+        const side = p.side ?? "left";
+        const ix = side === "left" ? b.x0 : side === "right" ? b.x1 : p.x;
+        const iy = side === "top" ? b.y0 : side === "bottom" ? b.y1 : p.y;
+        const hl = hlPorts.has(p.name);
+        const lab = part.id.startsWith("ATMEGA") ? `${p.label} ${p.name}` : p.label ?? p.name;
+        const tx = side === "left" ? ix * GRID + 3 : side === "right" ? ix * GRID - 3 : ix * GRID;
+        const ty = side === "top" ? iy * GRID + 10 : side === "bottom" ? iy * GRID - 4 : iy * GRID + 3.5;
+        return (
+          <g key={p.name} className={hl ? "pin hl" : "pin"}>
+            <line x1={p.x * GRID} y1={p.y * GRID} x2={ix * GRID} y2={iy * GRID} />
+            <text x={tx} y={ty} textAnchor={side === "left" ? "start" : side === "right" ? "end" : "middle"}>{lab}</text>
+          </g>
+        );
+      })}
+    </g>
+  );
 }

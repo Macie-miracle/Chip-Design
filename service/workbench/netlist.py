@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from .library import BUILTIN_MODELS, COMPONENT_KINDS
+from .library import BUILTIN_MODELS, COMPONENT_KINDS, ports_of, prefix_of
 from .schema import Analysis, Component, Design, ModelDef
 from .units import UnitError, format_spice_number, parse_quantity
 
@@ -17,9 +17,11 @@ class Diagnostic:
     message: str
     component: Optional[str] = None  # component id
     hint: str = ""
+    net: Optional[str] = None        # board-level checks: affected net
+    pin: Optional[str] = None        # board-level checks: affected pin label(s), e.g. "D4/A6"
 
     def as_dict(self) -> dict[str, Any]:
-        return {k: v for k, v in self.__dict__.items()}
+        return {k: v for k, v in self.__dict__.items() if v is not None or k in ("component",)}
 
 
 @dataclass
@@ -57,6 +59,18 @@ def _sanitize_node(name: str) -> str:
     return s
 
 
+def _board_signal(c: Component, port: str) -> Optional[str]:
+    """Signal id when the port belongs to a board module (e.g. Leonardo SDA -> D2)."""
+    if c.kind != "U":
+        return None
+    from .boards.parts import part
+    p = part(c.part)
+    if not p or p["category"] != "board":
+        return None
+    pin = next((q for q in p["ports"] if q["name"] == port), None)
+    return pin.get("signal") if pin else None
+
+
 class _UF:
     def __init__(self) -> None:
         self.p: dict[str, str] = {}
@@ -78,7 +92,7 @@ def assign_refs(design: Design) -> None:
     """Fill empty refs with the next free index per prefix (in place)."""
     used = {c.ref for c in design.components if c.ref}
     for c in design.components:
-        prefix = COMPONENT_KINDS[c.kind]["prefix"]
+        prefix = prefix_of(c)
         if c.ref or prefix is None:
             continue
         i = 1
@@ -121,7 +135,7 @@ def build_netlist(design: Design) -> Netlist:
     uf = _UF()
     pos_map: dict[tuple[int, int], str] = {}
     for c in design.components:
-        for p in COMPONENT_KINDS[c.kind]["ports"]:
+        for p in ports_of(c):
             key = f"{c.id}.{p['name']}"
             uf.find(key)
             xy = port_position(c, p)
@@ -129,11 +143,22 @@ def build_netlist(design: Design) -> Netlist:
                 uf.union(key, pos_map[xy])
             else:
                 pos_map[xy] = key
+    from .boards.parts import part as _part
+    for c in design.components:
+        if c.kind != "U":
+            continue
+        pdef = _part(c.part)
+        if pdef is None:
+            diag.append(Diagnostic("error", "unknown_part", f"{c.ref or 'U'}: part {c.part!r} is not in the parts library.", c.id))
+            continue
+        for group in pdef["groups"]:  # aliases: several labels, one electrical signal
+            for name in group[1:]:
+                uf.union(f"{c.id}.{group[0]}", f"{c.id}.{name}")
     for w in design.wires:
         bad = False
         for end in (w.a, w.b):
             c = comps.get(end.component)
-            if c is None or end.port not in {p["name"] for p in COMPONENT_KINDS[c.kind]["ports"]}:
+            if c is None or end.port not in {p["name"] for p in ports_of(c)}:
                 diag.append(Diagnostic("error", "dangling_wire",
                                        f"Wire {w.id} refers to a missing port {end.component}.{end.port}.",
                                        hint="Delete the wire and redraw it."))
@@ -167,8 +192,12 @@ def build_netlist(design: Design) -> Netlist:
                     diag.append(Diagnostic("warning", "label_conflict",
                                            f"Net has several labels {labels}; using '{name}'."))
             else:
-                first = sorted(ref_of(m) for m in members)[0]
-                name = _sanitize_node("n_" + first.replace(".", "_"))
+                board_sigs = sorted({_board_signal(comps[m.split(".")[0]], m.split(".", 1)[1]) for m in members} - {None})
+                if board_sigs:
+                    name = board_sigs[0] if board_sigs[0] not in used_names else _sanitize_node("n_" + board_sigs[0])
+                else:
+                    first = sorted(ref_of(m) for m in members)[0]
+                    name = _sanitize_node("n_" + first.replace(".", "_"))
         net_of_group[root] = name
         used_names.add(name)
     # Same label on separate groups means they are the same net (that's what labels are for).
@@ -179,24 +208,33 @@ def build_netlist(design: Design) -> Netlist:
     net_members: dict[str, list[str]] = {}
     for key, net in nl.port_net.items():
         net_members.setdefault(net, []).append(key)
+    board_level = design.workflow != "circuit"
     for net, members in net_members.items():
         real = [m for m in members if comps[m.split(".")[0]].kind not in ("GND", "NET")]
         if net != "0" and len(real) == 1:
             c = comps[real[0].split(".")[0]]
+            if c.kind == "U":
+                pdef = _part(c.part)
+                pin = next((p for p in (pdef or {}).get("ports", []) if p["name"] == real[0].split(".", 1)[1]), None)
+                # Unused board, header and IC pins are normal; an unwired peripheral pin is worth a warning.
+                if pdef and pdef["category"] == "peripheral" and pin and pin.get("type") != "nc":
+                    diag.append(Diagnostic("warning", "unconnected_pin", f"{ref_of(real[0])} is not connected.", c.id,
+                                           "Wire it to the board, or delete the part."))
+                continue
             diag.append(Diagnostic("error", "unconnected_port",
                                    f"{ref_of(real[0])} is not connected to anything.", c.id,
                                    "Draw a wire from this terminal (W) or delete the component."))
 
     has_ground = any(c.kind == "GND" for c in design.components) or "0" in net_members
-    if not has_ground:
+    if not has_ground and not board_level:
         diag.append(Diagnostic("error", "no_ground", "The circuit has no ground.",
                                hint="Place a Ground symbol (G) and connect it; SPICE needs reference node 0."))
 
     # ---- elements
     lines: list[str] = [f"* {design.name}", "* generated by Microelectronics Workbench (schematic-grid)"]
     models: dict[str, dict[str, Any]] = {}
-    real_comps = [c for c in design.components if c.kind not in ("GND", "NET")]
-    if not real_comps:
+    real_comps = [c for c in design.components if c.kind not in ("GND", "NET", "U")]
+    if not real_comps and not board_level:
         diag.append(Diagnostic("error", "empty", "The schematic has no components.",
                                hint="Place parts from the toolbar, or open the RC example."))
 
@@ -282,8 +320,8 @@ def build_netlist(design: Design) -> Netlist:
         lines.append(model_card(m))
         nl.models_used.append({k: m.get(k) for k in ("name", "type", "source", "version", "license", "params")})
 
-    # ---- DC path to ground (topological)
-    if has_ground and nl.ok:
+    # ---- DC path to ground (topological); board-level designs are checked by boards.checks instead
+    if has_ground and nl.ok and not board_level:
         adj: dict[str, set[str]] = {}
         for c in real_comps:
             ns = {nl.port_net[f"{c.id}.{p['name']}"] for p in COMPONENT_KINDS[c.kind]["ports"]}

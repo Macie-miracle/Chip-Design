@@ -1,5 +1,78 @@
-import type { Component, Design, Diagnostic, Library } from "../types";
+import type { Component, Design, Diagnostic, Highlight, Library } from "../types";
+import { partOf } from "../partsUtil";
 import type { Selection } from "./SchematicEditor";
+
+const FN_LABELS: Record<string, string> = {
+  digital_in: "Digital input", digital_out: "Digital output", pwm: "PWM output", analog_in: "Analog input",
+  uart_rx: "Serial1 RX", uart_tx: "Serial1 TX", i2c_sda: "I²C SDA", i2c_scl: "I²C SCL",
+  spi_miso: "SPI CIPO/MISO", spi_mosi: "SPI COPI/MOSI", spi_sck: "SPI SCK", interrupt: "External interrupt",
+};
+
+function PartInspector({ c, library, update, portNet, diagnostics, onHighlight }: {
+  c: Component; design: Design; library: Library; update: Props["update"]; portNet: Record<string, string>;
+  diagnostics: Diagnostic[]; onHighlight?: (h: Highlight) => void;
+}) {
+  const p = partOf(c, library)!;
+  const set = (patch: Partial<Component>) => update((d) => ({ ...d, components: d.components.map((x) => (x.id === c.id ? { ...x, ...patch } : x)) }));
+  const mine = diagnostics.filter((d) => d.component === c.id);
+  const assigns = Object.entries(c.params).filter(([k, v]) => k.startsWith("fn:") && v);
+  const labels = p.ports.map((q) => q.name);
+  return (
+    <div className="inspector" data-testid="inspector">
+      <h3>{p.label}</h3>
+      <p className="muted small">{p.description}</p>
+      <label>Reference<input data-testid="insp-ref" value={c.ref} onChange={(e) => set({ ref: e.target.value })} /></label>
+      <table className="kv"><tbody>
+        <tr><th>Value</th><td>{p.value}</td></tr>
+        {p.mpn && <tr><th>Part number</th><td>{p.mpn}</td></tr>}
+        <tr><th>Footprint</th><td><code>{p.footprint}</code></td></tr>
+        {Object.entries(p.ratings).map(([k, v]) => <tr key={k}><th>{k.replace(/_/g, " ")}</th><td>{k === "i2c_address" ? `0x${v.toString(16).toUpperCase()}` : v}</td></tr>)}
+      </tbody></table>
+      <div className="row">
+        <label>X<input type="number" value={c.x} onChange={(e) => set({ x: parseInt(e.target.value || "0", 10) })} /></label>
+        <label>Y<input type="number" value={c.y} onChange={(e) => set({ y: parseInt(e.target.value || "0", 10) })} /></label>
+        <label>Rotation
+          <select value={c.rotation} onChange={(e) => set({ rotation: Number(e.target.value) as Component["rotation"] })}>
+            {[0, 90, 180, 270].map((r) => <option key={r} value={r}>{r}°</option>)}
+          </select>
+        </label>
+      </div>
+      {p.category === "board" && (
+        <>
+          <h4>Pin function assignments</h4>
+          <p className="muted small">Functions are inferred from the wired peripherals. Add one here to reserve a pin (for example a pin used only in code).</p>
+          <ul className="netlist">{assigns.map(([k, v]) => (
+            <li key={k}><code>{k.slice(3)}</code> → {FN_LABELS[v] ?? v} <button className="link" onClick={() => { const params = { ...c.params }; delete params[k]; set({ params }); }}>remove</button></li>
+          ))}</ul>
+          <form className="row" onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            const lab = String(f.get("label")), fn = String(f.get("fn"));
+            if (lab && fn) set({ params: { ...c.params, [`fn:${lab}`]: fn } });
+          }}>
+            <label>Pin<select name="label" data-testid="assign-label">{labels.map((l) => <option key={l}>{l}</option>)}</select></label>
+            <label>Function<select name="fn" data-testid="assign-fn">{Object.entries(FN_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            <button type="submit" data-testid="assign-add">Assign</button>
+          </form>
+        </>
+      )}
+      <h4>Pins</h4>
+      <ul className="netlist">
+        {p.ports.map((q) => {
+          const net = portNet[`${c.id}.${q.name}`];
+          return (
+            <li key={q.name}>
+              <button className="link" onClick={() => onHighlight?.({ signal: p.category === "board" ? q.signal ?? null : null, net: net ?? null, source: "inspector" })}>
+                <code>{q.label && q.label !== q.name ? `${q.name} ${q.label}` : q.name}</code>
+              </button> → <code>{net ?? "unconnected"}</code>
+            </li>
+          );
+        })}
+      </ul>
+      {mine.length > 0 && <ul className="diag-inline">{mine.map((d, i) => <li key={i} className={d.severity}>{d.message} {d.hint}</li>)}</ul>}
+    </div>
+  );
+}
 
 interface Props {
   design: Design;
@@ -8,9 +81,10 @@ interface Props {
   update: (fn: (d: Design) => Design) => void;
   portNet: Record<string, string>;
   diagnostics: Diagnostic[];
+  onHighlight?: (h: Highlight) => void;
 }
 
-export function Inspector({ design, library, selection, update, portNet, diagnostics }: Props) {
+export function Inspector({ design, library, selection, update, portNet, diagnostics, onHighlight }: Props) {
   if (!selection) {
     const nets = Array.from(new Set(Object.values(portNet))).sort();
     return (
@@ -42,6 +116,7 @@ export function Inspector({ design, library, selection, update, portNet, diagnos
   }
   const c = design.components.find((x) => x.id === selection.id);
   if (!c) return <div className="inspector" />;
+  if (c.kind === "U" && partOf(c, library)) return <PartInspector c={c} design={design} library={library} update={update} portNet={portNet} diagnostics={diagnostics} onHighlight={onHighlight} />;
   const spec = library.kinds[c.kind];
   const set = (patch: Partial<Component>) => update((d) => ({ ...d, components: d.components.map((x) => (x.id === c.id ? { ...x, ...patch } : x)) }));
   const setParam = (k: string, v: string) => set({ params: { ...c.params, [k]: v } });
@@ -113,18 +188,21 @@ export function Inspector({ design, library, selection, update, portNet, diagnos
   );
 }
 
-export function DiagnosticsPanel({ diagnostics, onSelect }: { diagnostics: Diagnostic[]; onSelect: (id: string) => void }) {
+export function DiagnosticsPanel({ diagnostics, onSelect, onIssue, readyText = "Schematic is ready to simulate." }: {
+  diagnostics: Diagnostic[]; onSelect: (id: string) => void; onIssue?: (d: Diagnostic) => void; readyText?: string;
+}) {
   const errs = diagnostics.filter((d) => d.severity === "error").length;
   const warns = diagnostics.filter((d) => d.severity === "warning").length;
   return (
     <div className="diagnostics" role="log" aria-live="polite" data-testid="diagnostics">
       <strong>Diagnostics</strong> <span className={errs ? "badge error" : "badge ok"}>{errs} errors</span>{" "}
       <span className={warns ? "badge warning" : "badge"}>{warns} warnings</span>
-      {diagnostics.length === 0 && <span className="muted"> · Schematic is ready to simulate.</span>}
+      {diagnostics.length === 0 && <span className="muted"> · {readyText}</span>}
       <ul>
         {diagnostics.map((d, i) => (
           <li key={i} className={d.severity}>
-            {d.component ? <button className="link" onClick={() => onSelect(d.component!)}>{d.message}</button> : d.message}
+            {d.component || d.net ? <button className="link" data-testid={`diag-${d.code}`} onClick={() => { if (d.component) onSelect(d.component); onIssue?.(d); }}>{d.message}</button> : d.message}
+            {(d.net || d.pin) && <span className="tag">{[d.pin, d.net && `net ${d.net}`].filter(Boolean).join(" · ")}</span>}
             {d.hint && <span className="muted"> — {d.hint}</span>}
           </li>
         ))}

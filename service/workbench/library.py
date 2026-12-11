@@ -83,6 +83,10 @@ COMPONENT_KINDS: dict[str, dict[str, Any]] = {
         "label": "Net label", "prefix": None, "ports": [{"name": "t", "x": 0, "y": 0}], "hotkey": "n",
         "params": [_p("name", "text", "out", "Net name")], "ratings": [],
     },
+    "U": {
+        "label": "Part", "prefix": "U", "ports": [], "hotkey": "u", "params": [], "ratings": [],
+        "notes": "Multi-pin part from the board-level parts library (Arduino module, ICs, connectors, peripherals).",
+    },
 }
 
 # Built-in models. Educational, generic parameter sets: NOT vendor models.
@@ -128,5 +132,24 @@ BUILTIN_MODELS: dict[str, dict[str, Any]] = {
 MODEL_TYPES = {"D", "NPN", "PNP", "NMOS", "PMOS"}
 
 
+def ports_of(c: Any) -> list[dict[str, Any]]:
+    """Ports of a component: from its kind, or from its part for kind "U"."""
+    if c.kind == "U":
+        from .boards.parts import part
+        p = part(c.part)
+        return p["ports"] if p else []
+    return COMPONENT_KINDS[c.kind]["ports"]
+
+
+def prefix_of(c: Any) -> Any:
+    if c.kind == "U":
+        from .boards.parts import part
+        p = part(c.part)
+        return p["prefix"] if p else "U"
+    return COMPONENT_KINDS[c.kind]["prefix"]
+
+
 def library_payload() -> dict[str, Any]:
-    return {"version": LIBRARY_VERSION, "kinds": COMPONENT_KINDS, "models": BUILTIN_MODELS}
+    from .boards.parts import parts_payload
+    return {"version": LIBRARY_VERSION, "kinds": COMPONENT_KINDS, "models": BUILTIN_MODELS,
+            "parts": parts_payload()["parts"]}

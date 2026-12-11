@@ -38,7 +38,8 @@ Status: ✅ implemented and tested end to end · ⚪ visible in the UI but unava
 | Workspace | Status | Needs |
 |---|---|---|
 | Semiconductor devices | ⚪ Phase 2 | DEVSIM |
-| PCB and motherboard | ⚪ Phase 2 | KiCad 8+ interchange |
+| Arduino Leonardo boards (module projects, Leonardo-compatible PCB) | ✅ | Built in; see [ARDUINO_LEONARDO.md](ARDUINO_LEONARDO.md) |
+| PCB and motherboard (general) | 🟡 Partial | Built-in 2-layer placement, manual tracks, DRC, Gerber/drill; KiCad 8+ interchange and autorouting still Phase 2 |
 | Digital chip and SoC | ⚪ Phase 3 | Verilator, Yosys, OpenROAD/OpenSTA, KLayout, open PDK |
 | Microprocessor (RV32I) | ⚪ Phase 3 | Verilator, Spike; gem5 for Phase 4 |
 | Analog / mixed-signal IC | ⚪ Phase 4 | KLayout, PDK models |
@@ -58,4 +59,8 @@ Status: ✅ implemented and tested end to end · ⚪ visible in the UI but unava
 | Library assembly (glTF 2.0) | Export | Boxes per part, no materials beyond colour |
 | Library BOM (CSV), release package (ZIP) | Export | — |
 | Library catalog (CSV, JSON) | Import | New records start without engineering assets |
+| Schematic PDF | Export | Vector, A3; simplified symbols for Q/M |
+| BOM CSV | Export | Grouped by part/value/footprint |
+| Arduino sketch (`.ino`) | Export | Generated from schematic pin assignments, user edits kept |
+| Gerber X2 (copper, mask, silk, profile) + Excellon drill (PTH, NPTH) | Export | Pads, tracks, outline, holes; no copper pours or text on silk. Read-back verified against the layout |
 | KiCad, Verilog, VCD, GDSII, LEF/DEF, SDC, STEP | — | Scheduled with their phases |

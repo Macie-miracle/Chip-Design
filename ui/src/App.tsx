@@ -10,15 +10,21 @@ import { Projects } from "./screens/Projects";
 import { Reports } from "./screens/Reports";
 import { Results } from "./screens/Results";
 import { Simulate } from "./screens/Simulate";
+import { Board } from "./screens/Board";
+import { Pcb } from "./screens/Pcb";
+import { Firmware } from "./screens/Firmware";
+import { ExportBar } from "./screens/Exports";
 import { useProjectDesign } from "./state";
-import type { Capabilities, Diagnostic, Library, Manifest } from "./types";
+import type { BoardBundle, BoardDef, Capabilities, Diagnostic, Highlight, Library, Manifest } from "./types";
 
-const SCREENS = ["projects", "design", "models", "simulate", "results", "reports", "calculators", "library", "guide"] as const;
+const SCREENS = ["projects", "design", "board", "pcb", "firmware", "models", "simulate", "results", "reports", "calculators", "library", "guide"] as const;
 type Screen = (typeof SCREENS)[number];
 const LABELS: Record<Screen, string> = {
-  projects: "Projects", design: "Design", models: "Models and Libraries", simulate: "Simulate",
+  projects: "Projects", design: "Design", board: "Board", pcb: "PCB", firmware: "Firmware", models: "Models and Libraries", simulate: "Simulate",
   results: "Results", reports: "Reports", calculators: "Calculators", library: "Library", guide: "Quick start",
 };
+const BOARD_ONLY: Screen[] = ["board", "pcb", "firmware"];
+const CIRCUIT_ONLY: Screen[] = ["models", "simulate", "results", "reports"];
 
 function readHash(): { pid: string | null; screen: Screen } {
   const m = location.hash.match(/^#\/(?:p\/([a-z]+_[0-9a-f]{10})\/)?([a-z]+)?/);
@@ -40,7 +46,12 @@ export default function App() {
   const [runs, setRuns] = useState<Manifest[]>([]);
   const [selRun, setSelRun] = useState<string | null>(null);
   const [fatal, setFatal] = useState("");
+  const [boardDef, setBoardDef] = useState<BoardDef | null>(null);
+  const [bundle, setBundle] = useState<BoardBundle | null>(null);
+  const [highlight, setHighlight] = useState<Highlight | null>(null);
   const d = useProjectDesign(pid);
+  const boardLevel = !!d.design && d.design.workflow !== "circuit";
+  const visible = (s: Screen) => (BOARD_ONLY.includes(s) ? boardLevel && (s !== "pcb" || !!d.design?.pcb) : CIRCUIT_ONLY.includes(s) ? !boardLevel : true);
 
   useEffect(() => {
     Promise.all([api.library(), api.capabilities()]).then(([l, c]) => { setLibrary(l); setCaps(c); })
@@ -55,6 +66,21 @@ export default function App() {
 
   const refreshRuns = useCallback(() => { if (pid) api.runs(pid).then(setRuns).catch(() => setRuns([])); }, [pid]);
   useEffect(() => { setRuns([]); setSelRun(null); setSelection(null); refreshRuns(); }, [pid, refreshRuns]);
+
+  // board-level analysis: checks, pin uses, PCB view and sketch from one request
+  useEffect(() => {
+    if (!d.design || d.design.workflow === "circuit") { setBundle(null); return; }
+    if (!boardDef) api.board("leonardo").then(setBoardDef).catch(() => undefined);
+    const t = setTimeout(() => { api.analyzeBoard(d.design!).then(setBundle).catch(() => undefined); }, 250);
+    return () => clearTimeout(t);
+  }, [d.design, boardDef]);
+  useEffect(() => { setHighlight(null); setBundle(null); }, [pid]);
+  useEffect(() => { if (d.design && !visible(screen)) setScreen("design"); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [d.design?.workflow, screen]);
+
+  const onIssue = (x: Diagnostic) => {
+    const sig = x.pin && boardDef ? x.pin.split("/").map((l) => boardDef.label_to_signal[l]).find(Boolean) ?? null : null;
+    if (x.net || sig) setHighlight({ net: x.net ?? null, signal: sig, source: "diagnostic" });
+  };
 
   // live validation
   useEffect(() => {
@@ -80,7 +106,7 @@ export default function App() {
         {d.meta && <span className={`save ${d.save.kind}`} data-testid="save-state">{d.save.message}</span>}
         {d.save.kind === "conflict" && <button onClick={() => d.reload()}>Reload</button>}
         <nav role="tablist" aria-label="Screens">
-          {SCREENS.map((s) => (
+          {SCREENS.filter((s) => !pid || !d.design || visible(s)).map((s) => (
             <button key={s} role="tab" aria-selected={screen === s} className={screen === s ? "on" : ""} data-testid={`tab-${s}`}
               onClick={() => setScreen(s)}>{LABELS[s]}</button>
           ))}
@@ -97,9 +123,9 @@ export default function App() {
             <div className="muted small">Revision {d.revision}</div>
             <h5>Components ({d.design.components.filter((c) => c.kind !== "GND" && c.kind !== "NET").length})</h5>
             <ul>
-              {d.design.components.filter((c) => c.kind !== "GND").map((c) => (
+              {d.design.components.filter((c) => c.kind !== "GND" && !(boardLevel && c.kind === "NET")).map((c) => (
                 <li key={c.id}><button className={selection?.id === c.id ? "on" : ""} onClick={() => { setSelection({ type: "component", id: c.id }); setScreen("design"); }}>
-                  {c.kind === "NET" ? `label ${c.params.name}` : c.ref} <span className="muted">{c.kind !== "NET" ? library.kinds[c.kind].label : ""}</span></button></li>
+                  {c.kind === "NET" ? `label ${c.params.name}` : c.ref} <span className="muted">{c.kind === "U" ? library.parts[c.part ?? ""]?.label ?? "Part" : c.kind !== "NET" ? library.kinds[c.kind].label : ""}</span></button></li>
               ))}
             </ul>
             <h5>Nets</h5>
@@ -119,14 +145,28 @@ export default function App() {
             <div className="design-layout">
               <div className="center">
                 <SchematicEditor design={d.design} library={library} update={d.update} undo={d.undo} redo={d.redo}
-                  selection={selection} setSelection={setSelection} diagnostics={diags} portNet={portNet} />
-                <DiagnosticsPanel diagnostics={diags} onSelect={(id) => setSelection({ type: "component", id })} />
+                  selection={selection} setSelection={setSelection} diagnostics={diags} portNet={portNet}
+                  highlight={boardLevel ? highlight : null} boardLabelSignal={boardDef?.label_to_signal}
+                  onPortSelect={boardLevel ? setHighlight : undefined} />
+                <DiagnosticsPanel diagnostics={diags} onSelect={(id) => setSelection({ type: "component", id })} onIssue={boardLevel ? onIssue : undefined}
+                  readyText={boardLevel ? "No wiring issues." : undefined} />
               </div>
               <div className="side">
-                <Inspector design={d.design} library={library} selection={selection} update={d.update} portNet={portNet} diagnostics={diags} />
+                {pid && <div className="inspector"><ExportBar pid={pid} design={d.design} flush={d.flush} /></div>}
+                {boardLevel && highlight && (
+                  <div className="inspector small" data-testid="highlight-info">Highlighted: {highlight.signal ? <b>{boardDef?.signals.find((x) => x.id === highlight.signal) ? Object.keys(boardDef!.signals.find((x) => x.id === highlight.signal)!.labels).join(" / ") : highlight.signal}</b> : null}
+                    {highlight.net ? <> net <code>{highlight.net}</code></> : null} <button className="link" onClick={() => setHighlight(null)}>clear</button></div>
+                )}
+                <Inspector design={d.design} library={library} selection={selection} update={d.update} portNet={portNet} diagnostics={diags} onHighlight={setHighlight} />
                 <details className="netlist-preview"><summary>SPICE netlist preview</summary><pre data-testid="netlist">{netlist}</pre></details>
               </div>
             </div>
+          ) : screen === "board" && d.design && pid ? (
+            boardDef ? <Board pid={pid} design={d.design} board={boardDef} bundle={bundle} highlight={highlight} setHighlight={setHighlight} flush={d.flush} /> : <div className="screen">Loading board…</div>
+          ) : screen === "pcb" && d.design?.pcb && pid ? (
+            <Pcb pid={pid} design={d.design} board={boardDef} bundle={bundle} update={d.update} highlight={highlight} setHighlight={setHighlight} flush={d.flush} />
+          ) : screen === "firmware" && d.design && pid ? (
+            <Firmware pid={pid} design={d.design} board={boardDef} bundle={bundle} update={d.update} flush={d.flush} />
           ) : screen === "models" && d.design ? (
             <Models design={d.design} library={library} update={d.update} selection={selection} diagnostics={diags} />
           ) : screen === "simulate" && d.design && pid ? (

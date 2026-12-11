@@ -1,4 +1,4 @@
-import type { Capabilities, Calculator, Design, Diagnostic, Library, Manifest, ProjectMeta, Results, Series } from "./types";
+import type { BoardBundle, BoardDef, Capabilities, Calculator, Design, Diagnostic, Library, Manifest, ProjectMeta, Results, Series } from "./types";
 
 export class ApiError extends Error {
   constructor(message: string, public status: number, public diagnostics: Diagnostic[] = []) {
@@ -27,7 +27,16 @@ export const api = {
   library: () => req<Library>("GET", "/api/library"),
   examples: () => req<{ id: string; description: string }[]>("GET", "/api/examples"),
   projects: () => req<ProjectMeta[]>("GET", "/api/projects"),
-  createProject: (name: string, example?: string) => req<ProjectMeta>("POST", "/api/projects", { name, example }),
+  createProject: (name: string, example?: string, template?: string) => req<ProjectMeta>("POST", "/api/projects", { name, example, template }),
+  boards: () => req<{ id: string; name: string; sku: string; templates: { id: string; description: string }[] }[]>("GET", "/api/boards"),
+  board: (id: string) => req<BoardDef>("GET", `/api/boards/${id}`),
+  analyzeBoard: (design: Design) => req<BoardBundle>("POST", "/api/board/analyze", { design }),
+  placeUnplaced: (design: Design) => req<{ placed: number; design: Design }>("POST", "/api/board/place-unplaced", { design }),
+  verifyPcb: (pid: string) => req<{ ok: boolean; board: Record<string, number>; files: string[]; layers: { file: string; expected: number; found: number; mismatches: number; detail: string[] }[] }>("GET", `/api/projects/${pid}/pcb/verify`),
+  schematicPdfUrl: (pid: string) => `/api/projects/${pid}/schematic.pdf`,
+  bomUrl: (pid: string) => `/api/projects/${pid}/bom.csv`,
+  sketchUrl: (pid: string) => `/api/projects/${pid}/sketch.ino`,
+  gerberUrl: (pid: string) => `/api/projects/${pid}/pcb/manufacturing.zip`,
   project: (pid: string) => req<{ project: ProjectMeta; design: Design }>("GET", `/api/projects/${pid}`),
   save: (pid: string, design: Design, base_revision: number, message = "Saved") =>
     req<{ project: ProjectMeta; design: Design }>("PUT", `/api/projects/${pid}/design`, { design, base_revision, message }),
