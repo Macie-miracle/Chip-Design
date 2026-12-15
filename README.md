@@ -35,6 +35,17 @@ the **Ports** panel and click the globe icon next to port 8765. Codespaces usage
 account's free monthly allowance; stop the codespace when you are done.
 
 
+## Browser edition (no install, no server)
+
+`scripts/build_web.sh` builds a static copy of the whole workbench that runs inside the browser: the Python
+service runs in [Pyodide](https://pyodide.org/) and ngspice 45.2 runs as WebAssembly
+([eecircuit-engine](https://github.com/eelab-dev/EEcircuit-engine), MIT). Serve `build/web` from any static web
+host. Projects are kept in the browser's IndexedDB. Simulation results match the native ngspice-42 build exactly
+on the RC and diode acceptance decks, and the three browser suites pass against it
+(`E2E_IN_PAGE=1 node e2e/rc-ui.mjs http://host/path`, likewise `library-ui.mjs` and `leonardo-ui.mjs`).
+Differences from the server: a run cannot be cancelled mid-solve, and the first visit downloads about 27 MB.
+See [web/](web/) for how API requests are answered in the page.
+
 ## Acceptance evidence (RC, 1 kΩ / 100 nF, real ngspice-42)
 
 | Quantity | Hand estimate | Solver | Error | Gate |
