@@ -8,3 +8,4 @@ ui/dist/
 /data/
 test-results/
 e2e-results.json
+/build/

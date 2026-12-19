@@ -21,6 +21,14 @@ const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 const shot = async (name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: `${SHOTS}/${name}.png` }); } };
 const tid = (id) => page.getByTestId(id);
+// E2E_IN_PAGE=1 (browser edition, scripts/build_web.sh): the API lives inside the page, so
+// API reads go through the page's own fetch instead of a separate HTTP request.
+const apiGet = async (url) => {
+  if (!process.env.E2E_IN_PAGE) return page.request.get(url);
+  const path = url.startsWith(BASE) ? url.slice(BASE.length) : url;
+  const r = await page.evaluate(async (u) => { const res = await fetch(u); return { status: res.status, text: await res.text() }; }, path);
+  return { status: () => r.status, ok: () => r.status < 400, text: async () => r.text, json: async () => JSON.parse(r.text) };
+};
 
 try {
   await page.goto(BASE + "/#/projects");
@@ -91,7 +99,7 @@ try {
   check("AC run succeeded", acState === "succeeded", acState);
 
   const pid = (await page.evaluate(() => location.hash)).match(/p\/([^/]+)/)[1];
-  const runsJson = await (await page.request.get(`${BASE}/api/projects/${pid}/runs`)).json();
+  const runsJson = await (await apiGet(`${BASE}/api/projects/${pid}/runs`)).json();
   const ac = runsJson.find((r) => r.analysis_kind === "ac");
   const fc = ac.measurements[0].value;
   const fcErr = (fc - 1591.549) / 1591.549 * 100;
@@ -111,7 +119,7 @@ try {
   await page.waitForFunction(() => /succeeded|failed|timeout|cancelled|partial/.test(document.querySelector('[data-testid="run-state"]')?.textContent || "") &&
     document.querySelector('[data-testid="run-status"]')?.textContent?.includes("Time") !== undefined, null, { timeout: 30000 });
   await page.waitForTimeout(400);
-  const runs2 = await (await page.request.get(`${BASE}/api/projects/${pid}/runs`)).json();
+  const runs2 = await (await apiGet(`${BASE}/api/projects/${pid}/runs`)).json();
   const tr = runs2.find((r) => r.analysis_kind === "tran");
   const tau = tr?.measurements?.[0]?.value;
   const tauErr = (tau - 100e-6) / 100e-6 * 100;
@@ -129,9 +137,9 @@ try {
   // Reports: CSV and manifest
   await tid("tab-reports").click();
   const href = await tid("csv-link").getAttribute("href");
-  const csv = await (await page.request.get(BASE + href)).text();
+  const csv = await (await apiGet(BASE + href)).text();
   check("CSV export downloads", csv.startsWith("time [s],") || csv.startsWith("frequency [Hz],"), csv.split("\n")[0]);
-  const man = await (await page.request.get(`${BASE}/api/projects/${pid}/runs/${tr.run_id}/artifact/manifest`)).json();
+  const man = await (await apiGet(`${BASE}/api/projects/${pid}/runs/${tr.run_id}/artifact/manifest`)).json();
   check("Run manifest stored", man.solver.version.startsWith("ngspice") && !!man.inputs.deck_sha256 && man.status === "succeeded",
     `${man.solver.version}, revision ${man.design_revision}`);
   await shot("04-reports");
@@ -146,7 +154,7 @@ try {
   await tid("run-btn").click();
   await page.waitForFunction(() => /succeeded|failed/.test(document.querySelector('[data-testid="run-state"]')?.textContent || ""), null, { timeout: 30000 });
   await page.waitForTimeout(300);
-  const runs3 = await (await page.request.get(`${BASE}/api/projects/${pid}/runs`)).json();
+  const runs3 = await (await apiGet(`${BASE}/api/projects/${pid}/runs`)).json();
   const ac2 = runs3.filter((r) => r.analysis_kind === "ac")[0];
   check("Modified circuit reruns (R1 = 2 kΩ → ~795.8 Hz)", Math.abs(ac2.measurements[0].value - 795.77) / 795.77 < 0.02 && ac2.design_revision > ac.design_revision,
     `${ac2.measurements[0].value.toFixed(3)} Hz at revision ${ac2.design_revision} (was ${ac.design_revision})`);
